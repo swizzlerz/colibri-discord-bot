@@ -14,8 +14,9 @@ A lightweight, 7-file Python Discord bot that connects your private Discord serv
 
 ---
 
-## Project Structure (7 Core Files)
+## Project Structure
 
+### Part 1: Core Discord Bot (7 Python Files)
 ```text
 colibri-discord-bot/
 ├── bot.py                      # Discord client, message routing, & idle VRAM watcher
@@ -30,15 +31,31 @@ colibri-discord-bot/
 └── README.md                   # This guide
 ```
 
+### Part 2: Pinokio One-Click Integration (Optional)
+```text
+├── pinokio.js                  # Pinokio sidebar menu (Start, Edit Config, Update)
+├── install.json                # Creates venv, installs packages, & copies config template
+├── start.json                  # Launches bot.py inside the Pinokio environment
+└── update.json                 # Pulls latest GitHub changes & updates packages
+```
+
 ---
 
-## Pinokio Setup (Optional)
+## Pinokio Setup (One-Click Install)
 
 If you run your local AI tools inside **Pinokio** on Windows:
 
-1. Clone or download this repository into your Pinokio `api` folder (for example, `C:\pinokio\api\colibri-discord-bot`).
-2. Restart or refresh Pinokio so **Colibri Discord Bot** appears on your home screen, then click **Install** to create the virtual environment and install dependencies automatically.
-3. Copy `discord_token.env.example` to `discord_token.env`, fill in your Discord token, `MY_USER_ID`, and `COLIBRI_DIR` path, and click **Start**.
+1. Open **Pinokio** and click the **Explore** button.
+2. Click the **search app bar** on the right, paste the repository URL below, and press Enter:
+   ```text
+   https://github.com/swizzlerz/colibri-discord-bot
+   ```
+3. Click **Install** to download the project, create the virtual environment, install dependencies, and automatically generate your `discord_token.env` config file.
+4. Click **Edit Config** in the left sidebar of Pinokio, fill in your `DISCORD_TOKEN`, `MY_USER_ID`, and `COLIBRI_DIR` path, and click **Save**.
+5. Make sure **Message Content Intent** is enabled for your bot in the [Discord Developer Portal](https://discord.com "Discord Developer Portal") (**Bot** -> **Message Content Intent** -> **Save Changes**).
+6. Click **Start Bot** to launch the companion.
+
+*(To pull future updates from GitHub without overwriting your saved config, stop the bot and click **Update** in the Pinokio sidebar.)*
 
 ## Manual Setup (Windows)
 

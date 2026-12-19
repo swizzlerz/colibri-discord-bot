@@ -5,8 +5,10 @@
       "params": {
         "venv": "env",
         "message": [
-          "pip install discord.py openai ddgs"
+        "pip install discord.py openai ddgs",
+        "if not exist discord_token.env copy discord_token.env.example discord_token.env"
         ]
+
       }
     }
   ]
