@@ -1,10 +1,9 @@
 {
   "run": [
     {
-      "method": "fs.open",
+      "method": "shell.run",
       "params": {
-        "path": "discord_token.env",
-        "action": "open"
+        "message": "notepad discord_token.env"
       }
     }
   ]
