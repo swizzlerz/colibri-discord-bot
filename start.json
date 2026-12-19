@@ -1,0 +1,15 @@
+{
+  "daemon": true,
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "venv": "env",
+        "on": [],
+        "message": [
+          "python bot.py"
+        ]
+      }
+    }
+  ]
+}

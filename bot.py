@@ -1,0 +1,264 @@
+import re
+import asyncio
+import base64
+import subprocess
+import discord
+from utils import log_error, strip_untrusted_tags
+import time
+from config import (
+    DISCORD_TOKEN,
+    ALLOWED_USER_IDS,
+    COLIBRI_DIR,
+    AUTO_START_COLIBRI,
+    IDLE_UNLOAD_MINUTES,
+    MAX_FILE_CHARS,
+    COLIBRI_HOST,
+    COLIBRI_PORT,
+    VISION_MODEL,
+    BOT_VERSION,
+)
+from memory import (
+    get_chat_history, 
+    get_channel_settings, 
+    get_channel_lock,
+    trim_history,
+    bump_stat,
+)
+from web_tools import(
+    needs_web_search, 
+    run_web_search,
+    get_live_weather,
+)
+from commands import(
+    handle_command,
+    restore_pending_reminders,
+)
+from ai_engin import (
+    is_colibri_online,
+    ensure_colibri_online,
+    touch_colibri_activity,
+    get_last_colibri_activity,
+    launch_colibri,
+    stop_colibri_process,
+    analyze_images,
+    ask_colibri,
+)
+
+intents = discord.Intents.default()
+intents.message_content = True
+STARTUP = {"autostart_done": False}
+
+def ignore_win_socket_reset(loop, context):
+    exc = context.get("exception")
+    if isinstance(exc, ConnectionResetError):
+        return
+    loop.default_exception_handler(context)
+
+def create_bot():
+    bot = discord.Client(
+        intents=intents,
+        allowed_mentions=discord.AllowedMentions.none(),
+    )
+
+    @bot.event
+    async def setup_hook():
+        asyncio.get_running_loop().set_exception_handler(ignore_win_socket_reset)
+
+    async def idle_vram_watcher():
+        if IDLE_UNLOAD_MINUTES <= 0 or COLIBRI_HOST not in ("127.0.0.1", "localhost", "::1"):
+            return
+        idle_limit = IDLE_UNLOAD_MINUTES * 60
+        while not bot.is_closed():
+            await asyncio.sleep(60)
+            last_used = get_last_colibri_activity()
+            if last_used <= 0:
+                continue
+            if (time.monotonic() - last_used) >= idle_limit and await asyncio.to_thread(is_colibri_online):
+                try:
+                    await asyncio.to_thread(stop_colibri_process, COLIBRI_PORT)
+                    print(f"[Idle Watcher] Auto-stopped Colibri after {IDLE_UNLOAD_MINUTES}m of inactivity to free VRAM.")
+                except Exception as e:
+                    log_error("Idle Auto-Unload Error", str(e))
+
+    @bot.event
+    async def on_ready():
+        print(f"Online as {bot.user} | Colibri Discord Companion v{BOT_VERSION}")
+        print("Ready for commands (!help, !ping, !status, !start, !stop, !search, !web, !clear, !deletechat, !memory, !stats, !vision, !unload, !ps, !vram, !remind, !think, !open, !errors, !logs)")
+        restore_pending_reminders(bot)
+        if await asyncio.to_thread(is_colibri_online):
+            touch_colibri_activity()
+        if not getattr(bot, "_idle_watcher_started", False):
+            bot._idle_watcher_started = True
+            asyncio.create_task(idle_vram_watcher())
+
+        first_ready = not STARTUP["autostart_done"]
+        STARTUP["autostart_done"] = True
+        if first_ready and AUTO_START_COLIBRI and not await asyncio.to_thread(is_colibri_online):
+            try:
+                launch_colibri(COLIBRI_DIR)
+                print("Auto-starting Colibri in background...")
+
+                async def log_when_ready():
+                    for _ in range(25):  # Checks every 3s for up to 75 seconds
+                        await asyncio.sleep(3)
+                        if await asyncio.to_thread(is_colibri_online):
+                            touch_colibri_activity()
+                            print("Colibri engine is loaded and ready!")
+                            return
+
+                asyncio.create_task(log_when_ready())
+            except Exception as e:
+                log_error("Auto-Start Error", str(e))
+                print(f"Auto-start Colibri failed: {e}")
+
+    @bot.event
+    async def on_message(message):
+        if message.author == bot.user or message.author.id not in ALLOWED_USER_IDS:
+            return
+        
+        bump_stat("messages")
+        cmd = re.sub(r"^!\s+", "!", message.content.strip().lower())
+        chat_history = get_chat_history(message.channel.id)         
+        settings = get_channel_settings(message.channel.id)
+
+        if cmd.startswith("!") and await handle_command(bot, message, cmd, chat_history, settings):
+            return
+
+        # Image Attachments -> Ollama (unloads after 5m)
+        
+        image_attachments = [
+            a for a in message.attachments
+            if (a.content_type and a.content_type.startswith("image/"))
+            or a.filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))
+        ]
+
+        if image_attachments:
+            if any(img.size > 10_000_000 for img in image_attachments[:2]):
+                await message.reply("⚠️ Image is too large (10 MB max per image).")
+                return
+            async with message.channel.typing():
+                try:
+                    b64_images = []
+                    for img in image_attachments[:2]:
+                        img_bytes = await img.read()
+                        b64_images.append(base64.b64encode(img_bytes).decode("utf-8"))
+
+                    bump_stat("vision_calls")
+                    reply = await analyze_images(b64_images, message.content.strip())
+
+                    async with get_channel_lock(message.channel.id):
+                        chat_history.append({"role": "user", "content": f"[User uploaded an image: {message.content.strip() or 'No caption'}]"})
+                        chat_history.append({"role": "assistant", "content": reply})
+                        trim_history(chat_history)
+
+                    await message.reply(f"🖼️ *(via `{VISION_MODEL}`, unloads in 5m)*\n{reply[:1900]}")
+                except Exception:
+                    log_error("Vision Error")
+                    await message.reply("⚠️ Vision error (check `!errors` or ensure Ollama is running).")
+            return
+
+        # Normal AI Chat (image attachments + text chat stays right here!)
+        
+        user_text = message.content
+        for attachment in message.attachments:
+            if attachment.size < 100_000 and attachment.filename.lower().endswith((".txt", ".py", ".json", ".md", ".log", ".csv", ".bat", ".js")):
+                try:
+                    file_bytes = await attachment.read()
+                except Exception:
+                    log_error("Attachment Download Error")
+                    await message.reply("⚠️ Couldn't download that attachment — please try again.")
+                    return
+                file_content = file_bytes.decode("utf-8", errors="replace")
+                safe_file_content = strip_untrusted_tags(file_content)
+                safe_name = attachment.filename.replace('"', "")
+                user_text += f"\n\n<untrusted_attached_file name=\"{safe_name}\">\n{safe_file_content}\n</untrusted_attached_file>"
+
+        if not user_text.strip():
+            return
+
+        if len(user_text) > MAX_FILE_CHARS:
+            await message.reply(
+                f"⚠️ Combined message + attached files is too large (`{len(user_text):,}` chars — `{MAX_FILE_CHARS:,}` max) "
+                "and may time out on local VRAM. Adjust `MAX_FILE_CHARS` in `discord_token.env` or upload fewer files!"
+            )
+            return
+
+        if not await ensure_colibri_online(message):
+            return
+
+        typed = message.content.strip().lower()
+        weather_intent = bool(
+            len(typed) <= 120
+            and re.search(r"\b(weather|forecast|forcast|temperature)s?\b", typed)
+            and ("?" in typed or re.search(r"\b(what|whats|how|will it|is it|check|tell me|give me)\b", typed))
+        )
+
+        if weather_intent:
+            bump_stat("weather_calls")
+            async with message.channel.typing():
+                weather_context = await asyncio.to_thread(get_live_weather, message.content)
+            if weather_context:
+                user_text += weather_context
+            else:
+                await message.reply("⚠️ Could not fetch live weather right now (check `!errors`).")
+                return
+        elif typed and needs_web_search(typed, settings["web"]):
+            bump_stat("web_searches")
+            search_q = message.content.strip()
+            if len(search_q.split()) <= 5:
+                prev_user = next(
+                    (m["content"] for m in reversed(chat_history) if m.get("role") == "user" and not m["content"].startswith("[")),
+                    ""
+                )
+                if prev_user:
+                    search_q = f"{prev_user[:80]} {search_q}"
+            async with message.channel.typing():
+                search_context = await asyncio.to_thread(run_web_search, search_q[:200])
+            if search_context:
+                user_text += search_context
+            else:
+                await message.reply("⚠️ Live web search returned 0 results (check `!errors` or try simpler keywords)—skipping AI reply so it doesn't guess.")
+                return
+
+        clean_history_text = message.content.strip() or "[Attached file(s)]"
+        bump_stat("ai_calls")
+        async with get_channel_lock(message.channel.id):
+            await ask_colibri(
+                message,
+                chat_history,
+                user_text,
+                settings["think"],
+                history_prompt=clean_history_text,
+            )
+
+    return bot
+
+async def run_forever():
+    while True:
+        client = create_bot()
+        try:
+            await client.start(DISCORD_TOKEN)
+        except (KeyboardInterrupt, SystemExit):
+            await client.close()
+            print("Bot manually stopped.")
+            break
+        except discord.errors.LoginFailure:
+            print("❌ Invalid Discord token! Check DISCORD_TOKEN in discord_token.env and restart.")
+            break
+        except discord.errors.PrivilegedIntentsRequired:
+            print("❌ Enable Message Content Intent in the Discord Developer Portal, then restart.")
+            break
+        except Exception as e:
+            log_error("Crash")
+            print(f"Network/Bot error ({e}). Reconnecting in 15 seconds...")
+            try:
+                await asyncio.wait_for(client.close(), timeout=5)
+            except Exception:
+                pass
+            await asyncio.sleep(15)
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(run_forever())
+    except KeyboardInterrupt:
+        print("Bot manually stopped.")

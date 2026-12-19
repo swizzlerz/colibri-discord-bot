@@ -1,0 +1,36 @@
+# Secrets & personal configuration
+discord_token.env
+Discord_Token.env
+*.env
+discord_token.env*
+!*.env.example
+*.tmp
+*.bak
+
+# Runtime logs & local persistent data
+error.log
+error.log.*
+reminders.json
+stats.json
+logs/
+cache/
+
+# Pinokio / Python virtual environments & cache
+env/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local AI assistant / IDE config files
+.clinerules
+.cursorrules
+.geminiignore
+.windsurfrules
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+QWEN.md
+.vscode/
+.idea/

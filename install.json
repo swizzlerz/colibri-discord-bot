@@ -1,0 +1,13 @@
+{
+  "run": [
+    {
+      "method": "shell.run",
+      "params": {
+        "venv": "env",
+        "message": [
+          "pip install discord.py openai ddgs"
+        ]
+      }
+    }
+  ]
+}
