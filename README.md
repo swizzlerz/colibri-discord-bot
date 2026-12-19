@@ -107,7 +107,6 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | `!stats` | View session uptime and lifetime usage totals |
 | `!clear` | Clear AI memory for the current channel/DM (keeps Discord messages) |
 | `!deletechat` | Clear AI memory and delete bot messages in the current channel/DM |
-
 | `!errors` / `!logs` | View recent `error.log` entries (`!errors file` to download, `!errors clear` to wipe) |
 
 ---
