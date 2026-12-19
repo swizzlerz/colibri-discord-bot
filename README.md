@@ -46,14 +46,15 @@ colibri-discord-bot/
 If you run your local AI tools inside **Pinokio** on Windows:
 
 1. Open **Pinokio** and click the **Explore** button.
-2. Click the **search app bar** on the right, paste the repository URL below, and press Enter:
+2. Click the **search app bar** on the right, paste the repository URL below, and click **Install**:
    ```text
-   https://github.com/swizzlerz/colibri-discord-bot
+   https://github.com
    ```
-3. Click **Install** to download the project, create the virtual environment, install dependencies, and automatically generate your `discord_token.env` config file.
-4. Click **Edit Config** in the left sidebar of Pinokio, fill in your `DISCORD_TOKEN`, `MY_USER_ID`, and `COLIBRI_DIR` path, and click **Save**.
-5. Make sure **Message Content Intent** is enabled for your bot in the [Discord Developer Portal](https://discord.com "Discord Developer Portal") (**Bot** -> **Message Content Intent** -> **Save Changes**).
-6. Click **Start Bot** to launch the companion.
+3. On the download prompt, keep the branch set to **`main`** (or click **Install Latest**), leave the folder name as `colibri-discord-bot.git` (or enter your preferred folder name), and click **Download**.
+4. When the app page opens, leave **Protection** turned **OFF**, click **Install** (and click **Install** once more in the main window if prompted) to create the virtual environment, install dependencies, and generate your `discord_token.env` config file.
+5. Click **Edit Config** in the left sidebar to open `discord_token.env`, fill in your `DISCORD_TOKEN`, `MY_USER_ID`, and `COLIBRI_DIR` path, and save the file.
+6. Make sure **Message Content Intent** is enabled for your bot in the [Discord Developer Portal](https://discord.com "Discord Developer Portal") (**Bot** -> **Message Content Intent** -> **Save Changes**).
+7. Click **Start Bot** to launch the companion.
 
 *(To pull future updates from GitHub without overwriting your saved config, stop the bot and click **Update** in the Pinokio sidebar.)*
 

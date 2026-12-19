@@ -9,7 +9,7 @@ module.exports = {
     } else if (installed) {
       return [
         { icon: "fa-solid fa-power-off", text: "Start Bot", href: "start.json" },
-        { icon: "fa-solid fa-gear", text: "Edit Config", href: "discord_token.env" },
+        { icon: "fa-solid fa-gear", text: "Edit Config", href: "edit_config.json" },
         { icon: "fa-solid fa-rotate", text: "Update", href: "update.json" },
         { icon: "fa-solid fa-plug", text: "Reinstall", href: "install.json" }
       ]

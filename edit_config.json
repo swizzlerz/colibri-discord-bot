@@ -1,0 +1,11 @@
+{
+  "run": [
+    {
+      "method": "fs.open",
+      "params": {
+        "path": "discord_token.env",
+        "action": "open"
+      }
+    }
+  ]
+}
