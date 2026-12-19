@@ -3,12 +3,17 @@
     {
       "method": "shell.run",
       "params": {
+        "message": "git pull"
+      }
+    },
+    {
+      "method": "shell.run",
+      "params": {
         "venv": "env",
         "message": [
-        "pip install discord.py openai ddgs",
-        "if not exist discord_token.env copy discord_token.env.example discord_token.env"
+          "python -m pip install --upgrade pip",
+          "pip install -U discord.py openai ddgs"
         ]
-
       }
     }
   ]
