@@ -119,3 +119,13 @@ If you run your local AI tools inside **Pinokio** on Windows:
   ```
 * **Bot fails on startup with `Missing discord_token.env`:** Make sure you copied `discord_token.env.example` to `discord_token.env` in the same folder as `bot.py`.
 * **Bot ignores your messages:** Double-check that **Message Content Intent** is enabled in the Discord Developer Portal and that `MY_USER_ID` matches your numeric Discord User ID.
+
+## Credits
+
+## Credits
+
+## Credits
+
+Created by **Swizzlerz** for local AI workflows using **Colibri**, **Ollama**, **Qwen**, and **Gemma**. Developed primarily with assistance from **Google Gemini**, with additional code reviews and edits by **Microsoft Copilot** and **Claude**."
+
+
