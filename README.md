@@ -122,6 +122,6 @@ If you run your local AI tools inside **Pinokio** on Windows:
 
 ## Credits
 
-Created by **Swizzlerz** for local AI workflows using **Colibri**, **Ollama**, **Qwen**, and **Gemma**. Developed primarily with assistance from **Google Gemini**, with additional code reviews and edits by **Microsoft Copilot** and **Claude**."
+Created by **Swizzlerz** for local AI workflows using **Colibri**, **Ollama**, **Qwen**, and **Gemma**. Developed primarily with assistance from **Google Gemini**, with additional code reviews and edits by **Microsoft Copilot** and **Claude**.
 
 
