@@ -1,6 +1,9 @@
 import os
 import urllib.parse
 
+BOT_VERSION = "0.9.2-beta"
+BOT_BUILD = "2026-12-20"
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "discord_token.env")
 
@@ -56,10 +59,21 @@ MAX_WEB_CHARS = _safe_int("MAX_WEB_CHARS", 4500, minimum=1000)
 # Weather location (DEFAULT_COORDS can stay blank for automatic city lookup)
 DEFAULT_LOCATION = _require_env("DEFAULT_LOCATION")
 DEFAULT_COORDS = (os.getenv("DEFAULT_COORDS") or "").strip()
+if DEFAULT_COORDS:
+    try:
+        _lat_str, _lon_str = [p.strip() for p in DEFAULT_COORDS.split(",", 1)]
+        _lat, _lon = float(_lat_str), float(_lon_str)
+        if not (-90 <= _lat <= 90 and -180 <= _lon <= 180):
+            raise ValueError("out of range")
+    except ValueError:
+        raise RuntimeError(f"Invalid DEFAULT_COORDS={DEFAULT_COORDS!r} in discord_token.env! Expected 'lat,lon' (-90..90, -180..180).")
+
 
 # Local AI Engine Settings
 COLIBRI_URL = _require_env("COLIBRI_URL").rstrip("/")
 _parsed_colibri = urllib.parse.urlparse(COLIBRI_URL)
+if _parsed_colibri.scheme not in ("http", "https") or not _parsed_colibri.hostname:
+    raise RuntimeError(f"Invalid COLIBRI_URL={COLIBRI_URL!r} in discord_token.env! Expected http://... or https://...")
 COLIBRI_HOST = (_parsed_colibri.hostname or "").lower()
 COLIBRI_PORT = _parsed_colibri.port or (443 if _parsed_colibri.scheme == "https" else 80)
 COLIBRI_API_KEY = _require_env("COLIBRI_API_KEY")
@@ -72,8 +86,6 @@ VISION_MODEL = _require_env("VISION_MODEL")
 ERROR_LOG_PATH = os.path.join(BASE_DIR, "error.log")
 REMINDERS_PATH = os.path.join(BASE_DIR, "reminders.json")
 STATS_PATH = os.path.join(BASE_DIR, "stats.json")
-BOT_VERSION = "0.9.1-beta"
-BOT_BUILD = "2026-12-20"
 
 SYSTEM_PROMPT = (
     "You are a helpful AI assistant running locally on the user's PC. "

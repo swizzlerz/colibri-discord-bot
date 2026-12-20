@@ -44,8 +44,9 @@ def is_safe_public_url(url):
 
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not is_safe_public_url(newurl):
-            raise urllib.error.URLError(f"Blocked unsafe redirect to {newurl}")
+        resolved_url = urllib.parse.urljoin(req.get_full_url(), newurl)
+        if not is_safe_public_url(resolved_url):
+            raise urllib.error.URLError(f"Blocked unsafe redirect to {resolved_url}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def fetch_url_text(url):

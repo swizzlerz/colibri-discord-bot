@@ -34,3 +34,4 @@ GEMINI.md
 QWEN.md
 .vscode/
 .idea/
+*.delivered 

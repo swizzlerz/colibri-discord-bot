@@ -94,8 +94,8 @@ async def _run_reminder_timer(bot, reminder):
                 user = await bot.fetch_user(reminder.get("user_id", MY_USER_ID))
                 await user.send(f"🔔 **Reminder ({reminder['label']} ago):** {reminder['text'][:1900]}")
                 break
-            except discord.Forbidden:
-                log_error("Reminder DM Blocked")
+            except (discord.Forbidden, discord.NotFound):
+                log_error("Reminder DM Blocked or User Not Found")
                 break
             except Exception:
                 log_error("Reminder DM Failed (retrying in 60s)")

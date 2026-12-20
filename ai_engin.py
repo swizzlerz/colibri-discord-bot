@@ -166,7 +166,7 @@ async def analyze_images(b64_images, prompt_text):
             return json.loads(r.read().decode("utf-8"))
 
     start_time = asyncio.get_running_loop().time()
-    result = await asyncio.to_thread(call_ollama_vision)
+    result = await asyncio.wait_for(asyncio.to_thread(call_ollama_vision), timeout=190)
     elapsed = asyncio.get_running_loop().time() - start_time
     print(f"[{VISION_MODEL}] Vision took {elapsed:.1f}s")
     try:
@@ -234,6 +234,10 @@ async def ask_colibri(message, chat_history, user_prompt, think_mode, history_pr
                 )
             finally:
                 warning_task.cancel()
+                try:
+                    await warning_task
+                except asyncio.CancelledError:
+                    pass
                 async with _REQUEST_LOCK:
                     ACTIVE_REQUESTS -= 1
                 touch_colibri_activity()

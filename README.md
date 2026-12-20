@@ -1,4 +1,4 @@
-# Colibri Discord Companion ( v0.9.1-beta )
+# Colibri Discord Companion ( v0.9.2-beta )
 
 [![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
 )](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
