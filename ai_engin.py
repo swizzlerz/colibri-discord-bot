@@ -205,9 +205,8 @@ async def send_ai_response(message, clean_reply, reasoning, think_mode):
 async def ask_colibri(message, chat_history, user_prompt, think_mode, history_prompt=None):
     global ACTIVE_REQUESTS
     entry = {"role": "user", "content": history_prompt or user_prompt}
-    chat_history.append(entry)
-    trim_history(chat_history)
-    request_messages = chat_history[:-1] + [{"role": "user", "content": user_prompt}]
+    request_messages = list(chat_history) + [{"role": "user", "content": user_prompt}]
+    trim_history(request_messages)
 
     async def _slow_request_notifier():
         try:
@@ -254,8 +253,6 @@ async def ask_colibri(message, chat_history, user_prompt, think_mode, history_pr
             elapsed = asyncio.get_running_loop().time() - start_time
             print(f"[{MODEL_ID}] Reply took {elapsed:.1f}s (think={'ON' if think_mode else 'OFF'})")
         except Exception:
-            if entry in chat_history:
-                chat_history.remove(entry)
             if not await asyncio.to_thread(is_colibri_online):
                 await message.reply("🔴 **Colibri is OFFLINE.** Type `!start` to launch it.")
             else:
@@ -264,11 +261,11 @@ async def ask_colibri(message, chat_history, user_prompt, think_mode, history_pr
             return
 
     if not clean_reply:
-        if entry in chat_history:
-            chat_history.remove(entry)
         await message.reply("⚠️ Colibri used all its tokens thinking and returned an empty answer—try asking again or turning `!think off`.")
         return
 
+    chat_history.append(entry)
     chat_history.append({"role": "assistant", "content": clean_reply})
     trim_history(chat_history)
+
     await send_ai_response(message, clean_reply, reasoning, think_mode)

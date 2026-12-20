@@ -72,8 +72,8 @@ VISION_MODEL = _require_env("VISION_MODEL")
 ERROR_LOG_PATH = os.path.join(BASE_DIR, "error.log")
 REMINDERS_PATH = os.path.join(BASE_DIR, "reminders.json")
 STATS_PATH = os.path.join(BASE_DIR, "stats.json")
-BOT_VERSION = "0.9.0-beta"
-BOT_BUILD = "2026-12-19"
+BOT_VERSION = "0.9.1-beta"
+BOT_BUILD = "2026-12-20"
 
 SYSTEM_PROMPT = (
     "You are a helpful AI assistant running locally on the user's PC. "

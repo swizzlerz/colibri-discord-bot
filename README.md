@@ -1,4 +1,4 @@
-# Colibri Discord Companion ( v0.9.0-beta )
+# Colibri Discord Companion ( v0.9.1-beta )
 
 [![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
 )](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
@@ -145,4 +145,4 @@ If you run your local AI tools inside **Pinokio** on Windows:
 
 Created by **Swizzlerz** for local AI workflows using **Colibri**, **Ollama**, **Qwen**, and **Gemma**. Developed primarily with assistance from **Google Gemini**, with additional code reviews and edits by **Microsoft Copilot** and **Claude**.
 
-
+Special thanks to **Tad Adams (DeadlySinSeven)** for independent software QA testing, edge-case analysis, and reproducible bug reports.
