@@ -1,4 +1,7 @@
-# Colibri Discord Companion (`v0.9.0-beta`)
+# Colibri Discord Companion ( v0.9.0-beta )
+
+[![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
+)](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
 
 A lightweight, 7-file Python Discord bot that connects your private Discord server or DMs to your local **Colibri** AI server and **Ollama** vision models on Windows (built to run cleanly inside **Pinokio**).
 
@@ -48,7 +51,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 1. Open **Pinokio** and click the **Explore** button.
 2. Click the **search app bar** on the right, paste the repository URL below, and click **Install**:
    ```text
-   https://github.com
+   https://github.com/swizzlerz/colibri-discord-bot/
    ```
 3. On the download prompt, keep the branch set to **`main`** (or click **Install Latest**), leave the folder name as `colibri-discord-bot.git` (or enter your preferred folder name), and click **Download**.
 4. When the app page opens, leave **Protection** turned **OFF**, click **Install** (and click **Install** once more in the main window if prompted) to create the virtual environment, install dependencies, and generate your `discord_token.env` config file.
