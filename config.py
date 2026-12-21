@@ -1,8 +1,6 @@
 import os
 import urllib.parse
-
-BOT_VERSION = "0.9.2-beta"
-BOT_BUILD = "2026-12-20"
+from version import BOT_VERSION, BOT_BUILD
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "discord_token.env")

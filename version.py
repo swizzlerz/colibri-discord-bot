@@ -1,0 +1,2 @@
+BOT_VERSION = "0.9.3-beta"
+BOT_BUILD = "2026-12-20"
