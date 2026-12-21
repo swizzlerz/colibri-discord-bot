@@ -1,6 +1,5 @@
 import asyncio
 import io
-import json
 import re
 import subprocess
 import time
@@ -12,12 +11,11 @@ from config import (
     COLIBRI_URL,
     COLIBRI_API_KEY,
     MODEL_ID,
-    OLLAMA_URL,
-    VISION_MODEL,
     COLIBRI_PORT,
 )
 from memory import trim_history
 from utils import log_error
+from ollama_vision import get_ollama_ps_info, unload_ollama_vision, analyze_images
 
 ai = AsyncOpenAI(
     base_url=COLIBRI_URL,
@@ -85,28 +83,10 @@ def is_colibri_online():
 async def ensure_colibri_online(message):
     if not await asyncio.to_thread(is_colibri_online):
         log_error("Colibri Offline Check Failed", f"URL: {COLIBRI_URL}/models", level="WARNING")
-        await message.reply("🔴 **Colibri is OFFLINE.** Type `!start` to launch it.")
+        await message.reply("🔴 **Colibri is OFFLINE.** Type `!colibri start` to launch it.")
         return False
     touch_colibri_activity()
     return True
-
-def get_ollama_ps_info():
-    try:
-        with urllib.request.urlopen(f"{OLLAMA_URL}/api/ps", timeout=3) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            models = data.get("models", [])
-            if not models:
-                return "🟢 **Ollama:** Idle (no models loaded in VRAM)."
-            lines = ["🖼️ **Ollama Active Models:**"]
-            for m in models:
-                name = m.get("name", "unknown")
-                vram_gb = round(m.get("size_vram", 0) / (1024**3), 2)
-                total_gb = round(m.get("size", 0) / (1024**3), 2)
-                expires = m.get("expires_at", "")[:19].replace("T", " ")
-                lines.append(f"• `{name}` — **{vram_gb} GB** VRAM / {total_gb} GB total (unloads around `{expires}`)")
-            return "\n".join(lines)
-    except Exception:
-        return "🔴 **Ollama:** Offline or unreachable."
 
 def get_gpu_vram_info():
     try:
@@ -130,49 +110,6 @@ def get_gpu_vram_info():
         )
     except Exception as e:
         return f"⚠️ Could not read memory counters: `{e}`\n{get_ollama_ps_info()}"
-
-def unload_ollama_vision():
-    payload = json.dumps({
-        "model": VISION_MODEL,
-        "keep_alive": 0
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        f"{OLLAMA_URL}/api/chat",
-        data=payload,
-        headers={"Content-Type": "application/json"}
-    )
-    with urllib.request.urlopen(req, timeout=10):
-        pass
-
-async def analyze_images(b64_images, prompt_text):
-    payload = json.dumps({
-        "model": VISION_MODEL,
-        "messages": [{
-            "role": "user",
-            "content": prompt_text or "Describe this image clearly and concisely.",
-            "images": b64_images
-        }],
-        "stream": False,
-        "keep_alive": "5m"
-    }).encode("utf-8")
-
-    def call_ollama_vision():
-        req = urllib.request.Request(
-            f"{OLLAMA_URL}/api/chat",
-            data=payload,
-            headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(req, timeout=180) as r:
-            return json.loads(r.read().decode("utf-8"))
-
-    start_time = asyncio.get_running_loop().time()
-    result = await asyncio.wait_for(asyncio.to_thread(call_ollama_vision), timeout=190)
-    elapsed = asyncio.get_running_loop().time() - start_time
-    print(f"[{VISION_MODEL}] Vision took {elapsed:.1f}s")
-    try:
-        return result["message"]["content"].strip()
-    except (KeyError, TypeError) as e:
-        raise ValueError(f"Unexpected Ollama vision response: {result}") from e
 
 async def send_ai_response(message, clean_reply, reasoning, think_mode):
     clean_reply = clean_reply.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
@@ -258,7 +195,8 @@ async def ask_colibri(message, chat_history, user_prompt, think_mode, history_pr
             print(f"[{MODEL_ID}] Reply took {elapsed:.1f}s (think={'ON' if think_mode else 'OFF'})")
         except Exception:
             if not await asyncio.to_thread(is_colibri_online):
-                await message.reply("🔴 **Colibri is OFFLINE.** Type `!start` to launch it.")
+                await message.reply("🔴 **Colibri is OFFLINE.** Type `!colibri start` to launch it.")
+
             else:
                 log_error("Colibri Chat Error")
                 await message.reply("⚠️ Request timed out or failed reaching Colibri (check `!errors` for details).")
