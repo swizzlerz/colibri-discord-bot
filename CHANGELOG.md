@@ -2,6 +2,14 @@
 
 All notable changes to **Colibri Discord Companion** are documented here.
 
+
+## [0.9.3.1-beta] - 2026-12-21
+
+### Fixed
+
+- **Colibri Start/Stop Concurrency Lock (`system_commands.py`):** Added `_COLIBRI_LOCK` and tracked `_colibri_notify_task` cancellation on `!colibri start` and `!colibri stop` so rapid duplicate commands cannot spawn multiple Colibri windows or overlapping readiness notifications.
+
+
 ## [0.9.3-beta] - 2026-12-20
 
 ### Added
