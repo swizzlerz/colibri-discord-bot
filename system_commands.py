@@ -28,6 +28,8 @@ from ollama_vision import (
     stop_ollama_process,
 )
 
+_COLIBRI_LOCK = asyncio.Lock()
+_colibri_notify_task = None
 _OLLAMA_LOCK = asyncio.Lock()
 _ollama_notify_task = None
 
@@ -79,53 +81,66 @@ async def handle_system_command(message, cmd):
         return True
 
     if cmd.startswith("!colibri"):
+        global _colibri_notify_task
         arg = cmd.removeprefix("!colibri").strip()
 
         if arg == "start":
-            if await asyncio.to_thread(is_colibri_online):
-                await message.reply("🟢 Colibri is already online!")
-                return True
-            bat_path = os.path.join(COLIBRI_DIR, "START-HERE.bat")
-            if not os.path.exists(bat_path):
-                await message.reply(f"⚠️ Could not find `START-HERE.bat` in `{COLIBRI_DIR}` — check `COLIBRI_DIR` in `discord_token.env`.")
-                return True
-            try:
-                launch_colibri(COLIBRI_DIR)
-                await message.reply("🚀 Launching Colibri on your PC... I'll let you know as soon as it's ready!")
+            async with _COLIBRI_LOCK:
+                if await asyncio.to_thread(is_colibri_online):
+                    await message.reply("🟢 Colibri is already online!")
+                    return True
+                bat_path = os.path.join(COLIBRI_DIR, "START-HERE.bat")
+                if not os.path.exists(bat_path):
+                    await message.reply(f"⚠️ Could not find `START-HERE.bat` in `{COLIBRI_DIR}` — check `COLIBRI_DIR` in `discord_token.env`.")
+                    return True
+                try:
+                    await asyncio.to_thread(launch_colibri, COLIBRI_DIR)
+                    await message.reply("🚀 Launching Colibri on your PC... I'll let you know as soon as it's ready!")
 
-                async def notify_start_ready():
-                    for _ in range(25):  # Checks every 3s for up to 75 seconds
-                        await asyncio.sleep(3)
-                        if await asyncio.to_thread(is_colibri_online):
-                            await message.channel.send("🟢 **Colibri is loaded and ready!**")
-                            return
-                    await message.channel.send("⚠️ Colibri is taking longer than expected to boot — check `!colibri` or the PC window.")
+                    if _colibri_notify_task and not _colibri_notify_task.done():
+                        _colibri_notify_task.cancel()
 
-                asyncio.create_task(notify_start_ready())
-            except Exception:
-                log_error("Colibri Start Error")
-                await message.reply("⚠️ Failed to start Colibri (check `!errors` and `COLIBRI_DIR` in `discord_token.env`).")
+                    async def notify_start_ready():
+                        try:
+                            for _ in range(25):  # Checks every 3s for up to 75 seconds
+                                await asyncio.sleep(3)
+                                if await asyncio.to_thread(is_colibri_online):
+                                    await message.channel.send("🟢 **Colibri is loaded and ready!**")
+                                    return
+                            await message.channel.send("⚠️ Colibri is taking longer than expected to boot — check `!colibri` or the PC window.")
+                        except asyncio.CancelledError:
+                            pass
+
+                    _colibri_notify_task = asyncio.create_task(notify_start_ready())
+                except Exception:
+                    log_error("Colibri Start Error")
+                    await message.reply("⚠️ Failed to start Colibri (check `!errors` and `COLIBRI_DIR` in `discord_token.env`).")
             return True
 
         if arg == "stop":
-            if not await asyncio.to_thread(is_colibri_online):
-                await message.reply("🔴 Colibri is already offline.")
-                return True
+            async with _COLIBRI_LOCK:
+                if _colibri_notify_task and not _colibri_notify_task.done():
+                    _colibri_notify_task.cancel()
+                    _colibri_notify_task = None
 
-            if COLIBRI_HOST not in ("127.0.0.1", "localhost", "::1"):
-                await message.reply(f"⚠️ `!colibri stop` only works when Colibri is running locally (`{COLIBRI_HOST}` is a remote host).")
-                return True
-
-            try:
-                await asyncio.to_thread(stop_colibri_process, COLIBRI_PORT)
-                await asyncio.sleep(1)
                 if not await asyncio.to_thread(is_colibri_online):
-                    await message.reply("🛑 **Colibri stopped.** Memory freed — type `!colibri start` anytime to wake it back up.")
-                else:
-                    await message.reply(f"⚠️ Stop command ran, but port `{COLIBRI_PORT}` is still responding — check the Colibri window.")
-            except Exception:
-                log_error("Colibri Stop Error")
-                await message.reply("⚠️ Failed to stop Colibri (check `!errors` for details).")
+                    await message.reply("🔴 Colibri is already offline.")
+                    return True
+
+                if COLIBRI_HOST not in ("127.0.0.1", "localhost", "::1"):
+                    await message.reply(f"⚠️ `!colibri stop` only works when Colibri is running locally (`{COLIBRI_HOST}` is a remote host).")
+                    return True
+
+                try:
+                    await asyncio.to_thread(stop_colibri_process, COLIBRI_PORT)
+                    await asyncio.sleep(1)
+                    if not await asyncio.to_thread(is_colibri_online):
+                        await message.reply("🛑 **Colibri stopped.** Memory freed — type `!colibri start` anytime to wake it back up.")
+                    else:
+                        await message.reply(f"⚠️ Stop command ran, but port `{COLIBRI_PORT}` is still responding — check the Colibri window.")
+                except Exception:
+                    log_error("Colibri Stop Error")
+                    await message.reply("⚠️ Failed to stop Colibri (check `!errors` for details).")
             return True
 
         if await asyncio.to_thread(is_colibri_online):
@@ -133,7 +148,7 @@ async def handle_system_command(message, cmd):
         else:
             await message.reply(f"🔴 **Colibri is OFFLINE** (port `{COLIBRI_PORT}`). Type `!colibri start` to launch it.")
         return True
-
+    
     if cmd.startswith("!ollama"):
         global _ollama_notify_task
         arg = cmd.removeprefix("!ollama").strip()
