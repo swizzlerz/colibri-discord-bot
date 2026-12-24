@@ -1,3 +1,5 @@
+import html as html_lib
+import http.client
 import ipaddress
 import re
 import socket
@@ -59,6 +61,25 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
             raise urllib.error.URLError(f"Blocked unsafe redirect to {resolved_url}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
+def _checked(base):
+    class Conn(base):
+        def connect(self):
+            super().connect()
+            peer = self.sock.getpeername()
+            host = f"[{peer[0]}]" if ":" in peer[0] else peer[0]
+            if not is_safe_public_url(f"http://{host}:{peer[1]}/"):
+                self.close()
+                raise urllib.error.URLError("Blocked private address")
+    return Conn
+
+class SafeHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_checked(http.client.HTTPConnection), req)
+
+class SafeHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_checked(http.client.HTTPSConnection), req, context=self._context)
+
 def fetch_url_text(url):
     if not is_safe_public_url(url):
         log_error("Blocked Unsafe URL", f"URL: {url}", level="WARNING")
@@ -73,7 +94,7 @@ def fetch_url_text(url):
                 "Accept-Language": "en-CA,en-US;q=0.9,en;q=0.8",
             }
         )
-        opener = urllib.request.build_opener(SafeRedirectHandler)
+        opener = urllib.request.build_opener(SafeRedirectHandler, SafeHTTP, SafeHTTPS)
         with opener.open(req, timeout=10) as resp:
             final_url = resp.geturl()
             if not is_safe_public_url(final_url):
@@ -82,7 +103,7 @@ def fetch_url_text(url):
             html = resp.read(250_000).decode("utf-8", errors="replace")
         html = re.sub(r"<(script|style).*?>.*?</\1>", " ", html, flags=re.DOTALL | re.IGNORECASE)
         text = re.sub(r"<[^>]+>", " ", html)
-        text = re.sub(r"\s+", " ", text).strip()
+        text = re.sub(r"\s+", " ", html_lib.unescape(text)).strip()
         return text[:MAX_WEB_CHARS]
     except Exception:
         log_error("URL Fetch Error", f"URL: {url}")

@@ -1,5 +1,4 @@
 import asyncio
-import os
 import re
 import time
 import uuid
@@ -45,12 +44,12 @@ __all__ = [
 async def handle_command(bot, message, cmd, chat_history, settings):
     is_owner = message.author.id == MY_USER_ID
 
-    norm_cmd = " ".join(cmd.split())
+    norm_cmd = "".join(cmd.split())
     if norm_cmd.startswith((
         "!errors", "!logs",
-        "!colibri start", "!colibri stop",
-        "!ollama start", "!ollama stop", "!ollama unload",
-        "!deletechat", "!delete chat",
+        "!colibristop",
+        "!ollamastart", "!ollamastop", "!ollamaunload",
+        "!deletechat",
     )) and not is_owner:
         await message.reply("🔒 That system command is restricted to the bot owner.")
         return True
@@ -97,7 +96,7 @@ async def handle_command(bot, message, cmd, chat_history, settings):
         async with message.channel.typing():
             page_text = await asyncio.to_thread(fetch_url_text, url)
         if not page_text:
-            await message.reply(f"⚠️ Could not read text from `{url}` (blocked local/private address, invalid URL, or site blocks scrapers).")
+            await message.reply(f"⚠️ Could not read text from `{url[:200]}` (blocked local/private address, invalid URL, or site blocks scrapers).")
             return True
 
         safe_page_text = strip_untrusted_tags(page_text)
@@ -120,7 +119,7 @@ async def handle_command(bot, message, cmd, chat_history, settings):
             )
         return True
 
-    if cmd.startswith("!web"):
+    if re.match(r"!web(\s|$)", cmd):
         arg = cmd.removeprefix("!web").strip()
         if arg == "on":
             settings["web"] = "on"
@@ -137,7 +136,7 @@ async def handle_command(bot, message, cmd, chat_history, settings):
         await message.reply(f"🌐 Web search mode for this channel is now **`{settings['web'].upper()}`**.{note}")
         return True
 
-    if cmd.startswith("!think"):
+    if re.match(r"!think(\s|$)", cmd):
         arg = cmd.removeprefix("!think").strip()
         if arg == "on":
             settings["think"] = True

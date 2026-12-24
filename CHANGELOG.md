@@ -2,6 +2,29 @@
 
 All notable changes to **Colibri Discord Companion** are documented here.
 
+## [0.9.4-beta] - 2026-12-23
+
+### Added
+
+- **Smart Code & Long-Text File Attachments (`utils.py`, `ai_engin.py`):** Automatically extracts all fenced code blocks (`.py`, `.js`, `.ts`, `.json`, `.html`, `.css`, `.bat`, `.sh`, `.ps1`, `.yml`, `.md`, `.sql`, `.xml`, `.csv`, etc.) into downloadable, topic-named files while keeping normal explanations inline in Discord chat. Explicit `.txt` requests or plain-text replies over `MAX_TEXT_FILE_CHARS` (4,000 chars) are saved to named `.txt` files.
+- **Reply-Chain Context & Attachment Memory (`ai_engin.py`, `memory.py`):** Replying to an earlier message walks backwards up `message.reference` (up to `REPLY_CHAIN_LIMIT` messages in the same channel) to rebuild conversation context across restarts, automatically reading attached code/text files inside the chain while deduplicating messages already in RAM.
+- **Forwarded Message & File Support (`bot.py`):** Extracts text, images, and supported file attachments from forwarded Discord messages (`message.message_snapshots`).
+- **Configurable Token, Timeout & Attachment Limits (`config.py`, `discord_token.env.example`):** Added `MAX_TOKENS_CHAT` (4096), `MAX_TOKENS_THINK` (6144), `TIMEOUT_CHAT_SECONDS` (300), `TIMEOUT_THINK_SECONDS` (600), `REPLY_CHAIN_LIMIT` (10), `MAX_TEXT_FILE_CHARS` (4000), and `ALLOWED_FILE_EXTS` with safe fallback defaults.
+
+### Changed
+
+- **Readable Mobile Message Splitting (`utils.py`, `ai_engin.py`):** Replaced generic `reply.txt` dumps with paragraph/sentence-aware message splitting (~1,900 chars per part) that safely closes and reopens multi-part code fences when needed.
+- **Approved-User Colibri Start (`commands.py`):** Allowed approved non-owner users in `ALLOWED_USER_IDS` to run `!colibri start` when Colibri is offline, while keeping `!colibri stop` and all `!ollama` controls restricted to the bot owner.
+
+### Fixed
+
+- **Colibri Start/Stop Concurrency Lock (`system_commands.py`):** Added `_COLIBRI_LOCK` and tracked `_colibri_notify_task` cancellation on `!colibri start` and `!colibri stop` so rapid duplicate commands cannot spawn multiple Colibri windows or overlapping readiness notifications.
+- **DNS Rebinding Protection (`web_tools.py`):** Added socket-level peer IP validation (`SafeHTTP` / `SafeHTTPS`) to prevent mid-request DNS rebinding to local/private networks.
+- **Owner Command Prefix & Command Matching (`commands.py`):** Fixed prefix matching so compact commands like `!colibristop` or `!ollamastop` cannot bypass owner restrictions, and prevented arguments like `!website ideas` from toggling `!web`.
+- **Idle Watcher Manual-Launch Reset (`bot.py`):** Tracked `was_online` transitions so manually launching Colibri on the host PC resets its inactivity timer instead of immediately auto-stopping.
+- **Weather Intent & Accented City Lookups (`bot.py`, `weather.py`):** Prevented general cooking/hardware temperature questions from triggering weather lookups and fixed Unicode city parsing (e.g., `Montréal`, `St. John's`).
+- **Windows Reserved & Module Collision Filenames (`utils.py`):** Blocked Windows reserved device names (`con`, `nul`, `aux`, etc.) and prevented generated scripts from naming themselves `discord.py`.
+
 
 ## [0.9.3.1-beta] - 2026-12-21
 

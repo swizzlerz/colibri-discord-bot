@@ -1,4 +1,4 @@
-# Colibri Discord Companion ( v0.9.3.1-beta )
+# Colibri Discord Companion ( v0.9.4-beta )
 
 [![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
 )](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
@@ -12,8 +12,10 @@ A lightweight, 12-file Python Discord bot that connects your private Discord ser
 * **Smart VRAM Management:** Monitor live GPU VRAM and system RAM (`!vram`), check loaded Ollama models (`!ps`), manually shutdown Colibri (`!colibri stop`) or Ollama (`!ollama stop`), or let the background watcher auto-unload Colibri after inactivity (`IDLE_UNLOAD_MINUTES`).
 * **Live Web Search & Weather:** Automatic or manual (`!search`) DuckDuckGo web search, webpage summarization (`!open <url>`), and live weather lookups via `wttr.in` with automatic fallback to `Open-Meteo`.
 * **Persistent Reminders & Stats:** Natural-language reminders (`!remind me in 30m to check laundry`) and session/lifetime usage stats (`!stats`) saved locally to JSON files so they survive bot restarts.
-* **File Attachments:** Drop `.txt`, `.py`, `.json`, `.md`, `.log`, `.csv`, `.bat`, or `.js` files directly into chat for analysis.
-* **Single-User Security:** Locked strictly to your `MY_USER_ID`, blocks local/private network SSRF URLs, and wraps web/file inputs in untrusted data tags.
+* **Reply-Aware History & Forwarded Messages:** Reply to any earlier message or code attachment to rebuild conversation context across restarts, or forward messages and files from other channels directly to the bot.
+* **Smart Code & Long-Reply Formatting:** Extracts generated code blocks into downloadable, topic-named files (`.py`, `.js`, `.html`, `.json`, `.bat`, etc.), splits long explanations into readable mobile messages, and saves huge or requested text outputs to named `.txt` files.
+* **File Attachments:** Drop or forward `.py`, `.txt`, `.js`, `.json`, `.html`, `.css`, `.bat`, `.sh`, `.md`, `.csv`, or `.log` files into chat for analysis.
+* **Access Control & Security:** Locked strictly to `MY_USER_ID` (supports a single ID or comma-separated approved IDs), blocks local/private network and DNS-rebinding SSRF URLs, and wraps web/file inputs in untrusted data tags.
 
 ---
 
@@ -26,14 +28,14 @@ colibri-discord-bot/
 ├── commands.py                 # Chat, search, webpage, & !remind command routing
 ├── system_commands.py          # Owner, server, GPU/VRAM, stats, & error log commands
 ├── reminders.py                # Reminder JSON persistence, fallback markers, & timers
-├── ai_engin.py                 # Colibri server lifecycle & Qwen chat completion API
+├── ai_engin.py                 # Colibri lifecycle, reply-chain context, & Qwen chat API
 ├── ollama_vision.py            # Ollama image analysis & VRAM unload/status checks
-├── web_tools.py                # DuckDuckGo web search & SSRF-safe URL reader
+├── web_tools.py                # DuckDuckGo web search & SSRF/DNS-rebinding-safe URL reader
 ├── weather.py                  # Live weather lookups (wttr.in + Open-Meteo fallback)
-├── memory.py                   # Per-channel chat history, mode toggles, & stats.json
+├── memory.py                   # Per-channel chat history, message ID tracking, & stats.json
 ├── config.py                   # Environment loader, validation, & system prompt
 ├── version.py                  # Bot version & build metadata
-├── utils.py                    # Rotating error.log handler & tag sanitizer
+├── utils.py                    # Rotating error.log handler, tag sanitizer, & code/text splitter
 ├── discord_token.env.example   # Safe configuration template
 ├── .gitignore                  # Prevents secrets and runtime files from uploading
 ├── CHANGELOG.md                # Release history & version notes
@@ -97,6 +99,17 @@ If you run your local AI tools inside **Pinokio** on Windows:
    # Max recent messages kept per channel in memory
    MAX_HISTORY=10
 
+   # Context, token & timeout limits (safe defaults for 8GB VRAM; raise if you have 16GB+ VRAM)
+   MAX_FILE_CHARS=15000
+   MAX_WEB_CHARS=4500
+   MAX_TOKENS_CHAT=4096
+   MAX_TOKENS_THINK=6144
+   TIMEOUT_CHAT_SECONDS=300
+   TIMEOUT_THINK_SECONDS=600
+   REPLY_CHAIN_LIMIT=10
+   MAX_TEXT_FILE_CHARS=4000
+   ALLOWED_FILE_EXTS=.py,.txt,.js,.json,.html,.css,.bat,.sh,.md,.csv,.log
+
    # Weather Settings (leave DEFAULT_COORDS blank to look up DEFAULT_LOCATION automatically)
    DEFAULT_LOCATION="Rome, Italy"
    DEFAULT_COORDS=41.9028,12.4964
@@ -140,7 +153,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | `!clear` | Clear AI memory for the current channel/DM (keeps Discord messages) |
 | `!deletechat` | Clear AI memory and delete bot messages in the current channel/DM |
 
-### 🖥️ Colibri & Ollama Server Control *(Start/Stop/Unload Owner Only)*
+### 🖥️ Colibri & Ollama Server Control *(Stop & Ollama Controls Owner Only)*
 
 | Command | Description |
 | :--- | :--- |
@@ -171,6 +184,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
   ```
 * **Bot fails on startup with `Missing discord_token.env`:** Make sure you copied `discord_token.env.example` to `discord_token.env` in the same folder as `bot.py`.
 * **Bot ignores your messages:** Double-check that **Message Content Intent** is enabled in the Discord Developer Portal and that `MY_USER_ID` matches your numeric Discord User ID.
+* **Opening `.txt` or `.py` attachments on Android:** If Discord's in-app viewer fails to open downloaded text or code files on Android, open **Discord Settings → Web Browser** and disable the in-app browser (or open the downloaded file from your phone's **Files / Downloads** folder using Chrome or a text editor).
 
 ## Credits
 
@@ -178,6 +192,6 @@ Created by **Michael Borody ([@Swizzlerz](https://github.com/swizzlerz))** — f
 
 Follow on **X ([@Swizzlerz](https://x.com/swizzlerz))**
 
-Developed primarily with assistance from **Google Gemini**, with additional code reviews and edits by **Microsoft Copilot** and **Claude**.
+Developed primarily with assistance from **Google Gemini**, with additional code reviews, testing, and edits by **Microsoft Copilot**, **Claude**, and **Qwen**.
 
 Special thanks to **Tad Adams ([@DeadlySinSeven](https://github.com/DeadlySinSeven))** for independent software QA testing, edge-case analysis, and reproducible bug reports.

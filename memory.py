@@ -44,6 +44,7 @@ def bump_stat(key, amount=1):
 chat_histories = {}
 channel_settings = {}
 channel_locks = {}
+history_message_ids = {}  # channel_id -> {Discord message id: its chat_history entry}
 MAX_CHANNELS = 1000
 
 def get_chat_history(channel_id):
@@ -53,6 +54,7 @@ def get_chat_history(channel_id):
             chat_histories.pop(oldest_key, None)
             channel_settings.pop(oldest_key, None)
             channel_locks.pop(oldest_key, None)
+            history_message_ids.pop(oldest_key, None)
         chat_histories[channel_id] = [
             {"role": "system", "content": SYSTEM_PROMPT}
         ]
@@ -67,6 +69,15 @@ def get_channel_lock(channel_id):
     if channel_id not in channel_locks:
         channel_locks[channel_id] = asyncio.Lock()
     return channel_locks[channel_id]
+
+def get_saved_messages(channel_id, chat_history):
+    links = history_message_ids.get(channel_id, {})
+    return {mid: entry for mid, entry in links.items() if any(entry is m for m in chat_history)}
+
+def remember_message_ids(channel_id, chat_history, entry, message_ids):
+    links = get_saved_messages(channel_id, chat_history)
+    links.update((mid, entry) for mid in message_ids)
+    history_message_ids[channel_id] = links
 
 def trim_history(chat_history, keep=MAX_HISTORY):
     if len(chat_history) > keep + 1:

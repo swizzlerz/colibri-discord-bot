@@ -1,6 +1,6 @@
 import os
 import urllib.parse
-from version import BOT_VERSION, BOT_BUILD
+from version import BOT_VERSION as BOT_VERSION, BOT_BUILD as BOT_BUILD
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "discord_token.env")
@@ -53,6 +53,17 @@ IDLE_UNLOAD_MINUTES = _safe_int("IDLE_UNLOAD_MINUTES", 30, minimum=0)
 MAX_HISTORY = _safe_int("MAX_HISTORY", 10, minimum=2)
 MAX_FILE_CHARS = _safe_int("MAX_FILE_CHARS", 15000, minimum=1000)
 MAX_WEB_CHARS = _safe_int("MAX_WEB_CHARS", 4500, minimum=1000)
+MAX_TOKENS_CHAT = _safe_int("MAX_TOKENS_CHAT", 4096, minimum=512)
+MAX_TOKENS_THINK = _safe_int("MAX_TOKENS_THINK", 6144, minimum=1024)
+TIMEOUT_CHAT_SECONDS = _safe_int("TIMEOUT_CHAT_SECONDS", 300, minimum=30)
+TIMEOUT_THINK_SECONDS = _safe_int("TIMEOUT_THINK_SECONDS", 600, minimum=60)
+REPLY_CHAIN_LIMIT = _safe_int("REPLY_CHAIN_LIMIT", 10, minimum=0)
+MAX_TEXT_FILE_CHARS = _safe_int("MAX_TEXT_FILE_CHARS", 4000, minimum=1900)
+ALLOWED_FILE_EXTS = tuple(
+    ext.strip().lower() if ext.strip().startswith(".") else f".{ext.strip().lower()}"
+    for ext in (os.getenv("ALLOWED_FILE_EXTS") or ".py,.txt,.js,.json,.html,.css,.bat,.sh,.md,.csv,.log").split(",")
+    if ext.strip()
+)
 
 # Weather location (DEFAULT_COORDS can stay blank for automatic city lookup)
 DEFAULT_LOCATION = _require_env("DEFAULT_LOCATION")

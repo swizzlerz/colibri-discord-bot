@@ -1,10 +1,10 @@
 import re
 import asyncio
 import base64
-import subprocess
 import discord
 from utils import log_error, strip_untrusted_tags
 import time
+import config
 from config import (
     DISCORD_TOKEN,
     ALLOWED_USER_IDS,
@@ -22,6 +22,7 @@ from memory import (
     get_channel_settings, 
     get_channel_lock,
     trim_history,
+    remember_message_ids,
     bump_stat,
 )
 from web_tools import(
@@ -42,6 +43,7 @@ from ai_engin import (
     stop_colibri_process,
     analyze_images,
     ask_colibri,
+    send_ai_response,
 )
 
 intents = discord.Intents.default()
@@ -68,14 +70,20 @@ def create_bot():
         if IDLE_UNLOAD_MINUTES <= 0 or COLIBRI_HOST not in ("127.0.0.1", "localhost", "::1"):
             return
         idle_limit = IDLE_UNLOAD_MINUTES * 60
+        was_online = True
         while not bot.is_closed():
             await asyncio.sleep(60)
+            online = await asyncio.to_thread(is_colibri_online)
+            if online and not was_online:
+                touch_colibri_activity()
+            was_online = online
             last_used = get_last_colibri_activity()
             if last_used <= 0:
                 continue
             if (time.monotonic() - last_used) >= idle_limit and await asyncio.to_thread(is_colibri_online):
                 try:
                     await asyncio.to_thread(stop_colibri_process, COLIBRI_PORT)
+                    was_online = False
                     print(f"[Idle Watcher] Auto-stopped Colibri after {IDLE_UNLOAD_MINUTES}m of inactivity to free VRAM.")
                 except Exception as e:
                     log_error("Idle Auto-Unload Error", str(e))
@@ -83,7 +91,7 @@ def create_bot():
     @bot.event
     async def on_ready():
         print(f"Online as {bot.user} | Colibri Discord Companion v{BOT_VERSION}")
-        print("Ready for commands (!help, !ping, !status, !start, !stop, !search, !web, !clear, !deletechat, !memory, !stats, !vision, !unload, !ps, !vram, !remind, !think, !open, !errors, !logs)")
+        print("Ready for commands (!help, !ping, !colibri, !ollama, !search, !web, !clear, !deletechat, !memory, !stats, !ps, !vram, !remind, !think, !open, !errors, !logs)")
         restore_pending_reminders(bot)
         if await asyncio.to_thread(is_colibri_online):
             touch_colibri_activity()
@@ -115,7 +123,8 @@ def create_bot():
     async def on_message(message):
         if message.author == bot.user or message.author.id not in ALLOWED_USER_IDS:
             return
-        
+        print(f"[MSG] ch={message.channel.id} type={message.type} ref={bool(message.reference)} text={message.content[:40]!r}")
+    
         bump_stat("messages")
         cmd = re.sub(r"^!\s+", "!", message.content.strip().lower())
         chat_history = get_chat_history(message.channel.id)         
@@ -124,10 +133,24 @@ def create_bot():
         if cmd.startswith("!") and await handle_command(bot, message, cmd, chat_history, settings):
             return
 
+        # Collect direct + forwarded message content and attachments
+        snapshots = getattr(message, "message_snapshots", None) or []
+        all_attachments = list(message.attachments)
+        forwarded_parts = []
+        for snap in snapshots:
+            snap_text = (getattr(snap, "content", None) or "").strip()
+            if snap_text:
+                forwarded_parts.append(snap_text)
+            all_attachments.extend(getattr(snap, "attachments", None) or [])
+
+        effective_content = message.content
+        if forwarded_parts:
+            fwd_block = "[Forwarded message]\n" + "\n\n".join(forwarded_parts)
+            effective_content = f"{effective_content}\n\n{fwd_block}".strip() if effective_content.strip() else fwd_block
+
         # Image Attachments -> Ollama (unloads after 5m)
-        
         image_attachments = [
-            a for a in message.attachments
+            a for a in all_attachments
             if (a.content_type and a.content_type.startswith("image/"))
             or a.filename.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))
         ]
@@ -144,24 +167,27 @@ def create_bot():
                         b64_images.append(base64.b64encode(img_bytes).decode("utf-8"))
 
                     bump_stat("vision_calls")
-                    reply = await analyze_images(b64_images, message.content.strip())
+                    reply = await analyze_images(b64_images, effective_content.strip())
 
                     async with get_channel_lock(message.channel.id):
-                        chat_history.append({"role": "user", "content": f"[User uploaded an image: {message.content.strip() or 'No caption'}]"})
-                        chat_history.append({"role": "assistant", "content": reply})
+                        entry = {"role": "user", "content": f"[User uploaded an image: {effective_content.strip() or 'No caption'}]"}
+                        reply_entry = {"role": "assistant", "content": reply}
+                        chat_history.extend([entry, reply_entry])
                         trim_history(chat_history)
+                        remember_message_ids(message.channel.id, chat_history, entry, [message.id])
 
-                    await message.reply(f"🖼️ *(via `{VISION_MODEL}`, unloads in 5m)*\n{reply[:1900]}")
+                    sent_ids = await send_ai_response(message, f"🖼️ *(via `{VISION_MODEL}`, unloads in 5m)*\n{reply}", None, False)
+                    remember_message_ids(message.channel.id, chat_history, reply_entry, sent_ids)
                 except Exception:
                     log_error("Vision Error")
                     await message.reply("⚠️ Vision error (check `!errors` or ensure Ollama is running).")
             return
 
         # Normal AI Chat (image attachments + text chat stays right here!)
-        
-        user_text = message.content
-        for attachment in message.attachments:
-            if attachment.size < 100_000 and attachment.filename.lower().endswith((".txt", ".py", ".json", ".md", ".log", ".csv", ".bat", ".js")):
+        allowed_exts = getattr(config, "ALLOWED_FILE_EXTS", (".py", ".txt", ".js", ".json", ".html", ".css", ".bat", ".sh", ".md", ".csv", ".log"))
+        user_text = effective_content
+        for attachment in all_attachments:
+            if attachment.size < 100_000 and attachment.filename.lower().endswith(allowed_exts):
                 try:
                     file_bytes = await attachment.read()
                 except Exception:
@@ -173,6 +199,9 @@ def create_bot():
                 safe_name = attachment.filename.replace('"', "")
                 user_text += f"\n\n<untrusted_attached_file name=\"{safe_name}\">\n{safe_file_content}\n</untrusted_attached_file>"
 
+        skipped = [a.filename for a in all_attachments if "name=\"" + a.filename.replace("\"", "") + "\"" not in user_text]
+        if skipped:
+            await message.reply("⚠️ I could not read: " + ", ".join(skipped)[:300] + " (unsupported type or over 100 KB).")
         if not user_text.strip():
             return
 
@@ -186,17 +215,17 @@ def create_bot():
         if not await ensure_colibri_online(message):
             return
 
-        typed = message.content.strip().lower()
+        typed = effective_content.strip().lower()
         weather_intent = bool(
             len(typed) <= 120
-            and re.search(r"\b(weather|forecast|forcast|temperature)s?\b", typed)
+            and re.search(r"\b(weather|forecast|forcast)s?\b|\btemperatures?\b.*\b(outside|today|tonight|tomorrow|in [^\W\d_])", typed)
             and ("?" in typed or re.search(r"\b(what|whats|how|will it|is it|check|tell me|give me)\b", typed))
         )
 
         if weather_intent:
             bump_stat("weather_calls")
             async with message.channel.typing():
-                weather_context = await asyncio.to_thread(get_live_weather, message.content)
+                weather_context = await asyncio.to_thread(get_live_weather, effective_content)
             if weather_context:
                 user_text += weather_context
             else:
@@ -204,7 +233,7 @@ def create_bot():
                 return
         elif typed and needs_web_search(typed, settings["web"]):
             bump_stat("web_searches")
-            search_q = message.content.strip()
+            search_q = effective_content.strip()
             if len(search_q.split()) <= 5:
                 prev_user = next(
                     (m["content"] for m in reversed(chat_history) if m.get("role") == "user" and not m["content"].startswith("[")),
@@ -220,7 +249,7 @@ def create_bot():
                 await message.reply("⚠️ Live web search returned 0 results (check `!errors` or try simpler keywords)—skipping AI reply so it doesn't guess.")
                 return
 
-        clean_history_text = message.content.strip() or "[Attached file(s)]"
+        clean_history_text = effective_content.strip() or "[Attached file(s)]"
         bump_stat("ai_calls")
         async with get_channel_lock(message.channel.id):
             await ask_colibri(

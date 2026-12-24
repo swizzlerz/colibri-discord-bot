@@ -7,7 +7,7 @@ from utils import log_error
 
 def extract_weather_location(text):
     match = re.search(
-        r"\b(?:in|for|at)\s+([a-zA-Z\s,.-]+?)(?=\s+(?:today|tonight|tomorrow|tommorow|tmrw|this week|right now|later|on)\b|[?.!]|$)",
+        r"\b(?:in|for|at)\s+((?:[^\W\d_]|[\s,.'’-])+?)(?=\s+(?:today|tonight|tomorrow|tommorow|tmrw|this week|right now|later|on)\b|[?!]|\.\s*$|$)",
         text,
         flags=re.IGNORECASE
     )
@@ -21,7 +21,7 @@ def extract_weather_location(text):
             flags=re.IGNORECASE
         ).strip(" ,.-")
 
-        if not re.match(r"^[a-zA-Z\s,.\-]+$", loc):
+        if not re.match(r"^(?:[^\W\d_]|[\s,.'’-])+$", loc):
             return DEFAULT_LOCATION
 
         # Only treat as a city if it's 2–35 chars and 3 words or fewer
