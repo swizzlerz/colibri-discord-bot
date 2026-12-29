@@ -2,6 +2,17 @@
 
 All notable changes to **Colibri Discord Companion** are documented here.
 
+## [0.9.4.1-beta] - 2026-12-29
+
+### Added
+
+- **Direct Model-Path Launch (`config.py`, `ai_engin.py`, `discord_token.env.example`):** Added `COLIBRI_MODEL_PATH` (with automatic `~` and environment variable expansion plus startup folder validation when `AUTO_START_COLIBRI=true`) and `_find_colibri_exe()` so auto-start and `!colibri start` launch `colibri serve --model <path> --port <port>` directly without hanging on Colibri's interactive setup wizard.
+
+### Changed
+
+- **Cleaner Console Attachment Logging (`bot.py`):** Simplified `[MSG]` terminal logs to show `type=default` / `type=reply` and list attached filenames (`files=[...]`) when images or files are uploaded.
+- **Setup & Version Documentation (`README.md`):** Added guidance to launch and verify Colibri standalone first so users can confirm their model and hardware settings before connecting the Discord bot, and documented verified Colibri (`v2.5.0`) and Ollama (`v0.40.26`) versions.
+
 ## [0.9.4-beta] - 2026-12-23
 
 ### Added
