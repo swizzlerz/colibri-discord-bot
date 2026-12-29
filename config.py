@@ -5,11 +5,53 @@ from version import BOT_VERSION as BOT_VERSION, BOT_BUILD as BOT_BUILD
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, "discord_token.env")
 
+def _sync_missing_env_keys(env_path, example_path):
+    if not os.path.exists(example_path):
+        return
+    with open(env_path, "r", encoding="utf-8-sig") as f:
+        existing_lines = f.readlines()
+    existing_keys = set()
+    for line in existing_lines:
+        s = line.strip()
+        if s and not s.startswith("#") and "=" in s:
+            existing_keys.add(s.split("=", 1)[0].strip())
+
+    additions = []
+    pending_comments = []
+    with open(example_path, "r", encoding="utf-8-sig") as f:
+        for raw_line in f:
+            s = raw_line.strip()
+            if not s:
+                pending_comments.clear()
+                continue
+            if s.startswith("#"):
+                if not s.startswith("# ---"):
+                    pending_comments.append(raw_line.rstrip("\r\n"))
+                continue
+            if "=" not in s:
+                pending_comments.clear()
+                continue
+            key = s.split("=", 1)[0].strip()
+            if key not in existing_keys:
+                additions.extend(pending_comments)
+                additions.append(raw_line.rstrip("\r\n"))
+                existing_keys.add(key)
+            pending_comments.clear()
+
+    if additions:
+        prefix = "\n" if existing_lines and not existing_lines[-1].endswith("\n") else ""
+        with open(env_path, "a", encoding="utf-8") as f:
+            f.write(prefix + "\n# --- Added automatically from discord_token.env.example ---\n")
+            f.write("\n".join(additions) + "\n")
+        added_names = [line.split("=", 1)[0].strip() for line in additions if not line.lstrip().startswith("#") and "=" in line]
+        print(f"Updated discord_token.env with new setting(s): {', '.join(added_names)}")
+
 def _load_env(path):
     if not os.path.exists(path):
         raise RuntimeError(
             "Missing discord_token.env! Copy discord_token.env.example to discord_token.env and fill in your settings."
         )
+    _sync_missing_env_keys(path, os.path.join(BASE_DIR, "discord_token.env.example"))
     with open(path, "r", encoding="utf-8-sig") as f:
         for line in f:
             line = line.strip()

@@ -2,6 +2,13 @@
 
 All notable changes to **Colibri Discord Companion** are documented here.
 
+## [0.9.4.2-beta] - 2026-12-29
+
+### Added
+
+- **Automatic `.env` Config Sync (`config.py`):** Added `_sync_missing_env_keys()` on startup so existing users pulling updates via Pinokio or `git pull` automatically receive new settings (such as `COLIBRI_MODEL_PATH`) appended to `discord_token.env` without overwriting their saved tokens or configuration.
+
+
 ## [0.9.4.1-beta] - 2026-12-29
 
 ### Added
