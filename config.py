@@ -87,8 +87,24 @@ COLIBRI_HOST = (_parsed_colibri.hostname or "").lower()
 COLIBRI_PORT = _parsed_colibri.port or (443 if _parsed_colibri.scheme == "https" else 80)
 COLIBRI_API_KEY = _require_env("COLIBRI_API_KEY")
 MODEL_ID = _require_env("MODEL_ID")
+_raw_model_path = (
+    _require_env("COLIBRI_MODEL_PATH")
+    if AUTO_START_COLIBRI
+    else (os.getenv("COLIBRI_MODEL_PATH") or "").strip()
+)
+COLIBRI_MODEL_PATH = (
+    os.path.abspath(os.path.expanduser(os.path.expandvars(_raw_model_path)))
+    if _raw_model_path
+    else ""
+)
+if AUTO_START_COLIBRI and not os.path.isdir(COLIBRI_MODEL_PATH):
+    raise RuntimeError(
+        f"COLIBRI_MODEL_PATH folder not found: {COLIBRI_MODEL_PATH!r}. "
+        "Update COLIBRI_MODEL_PATH in discord_token.env to your downloaded model folder."
+    )
 
 OLLAMA_URL = _require_env("OLLAMA_URL").rstrip("/")
+
 VISION_MODEL = _require_env("VISION_MODEL")
 # ----------------------------------------------
 
