@@ -123,8 +123,10 @@ def create_bot():
     async def on_message(message):
         if message.author == bot.user or message.author.id not in ALLOWED_USER_IDS:
             return
-        print(f"[MSG] ch={message.channel.id} type={message.type} ref={bool(message.reference)} text={message.content[:40]!r}")
-    
+        att_info = f" files={[a.filename for a in message.attachments]}" if message.attachments else ""
+        msg_type = getattr(message.type, "name", message.type)
+        print(f"[MSG] ch={message.channel.id} type={msg_type} ref={bool(message.reference)}{att_info} text={message.content[:40]!r}")
+
         bump_stat("messages")
         cmd = re.sub(r"^!\s+", "!", message.content.strip().lower())
         chat_history = get_chat_history(message.channel.id)         
