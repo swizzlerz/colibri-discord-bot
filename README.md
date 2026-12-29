@@ -1,9 +1,12 @@
-# Colibri Discord Companion ( v0.9.4-beta )
+# Colibri Discord Companion ( v0.9.4.1-beta )
 
 [![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
 )](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
 
 A lightweight, 12-file Python Discord bot that connects your private Discord server or DMs to your local **Colibri** AI server and **Ollama** vision models on Windows (built to run cleanly inside **Pinokio**).
+
+> **Tested & Supported Engine Versions:** Verified on **December 29, 2026** with [**Colibri**](https://github.com "Colibri GitHub Releases") **`v2.5.0`** and [**Ollama**](https://github.com "Ollama GitHub Releases") **`v0.40.26`**.
+
 
 ## Features
 
@@ -63,9 +66,10 @@ If you run your local AI tools inside **Pinokio** on Windows:
    ```
 3. On the download prompt, keep the branch set to **`main`** (or click **Install Latest**), leave the folder name as `colibri-discord-bot.git` (or enter your preferred folder name), and click **Download**.
 4. When the app page opens, leave **Protection** turned **OFF**, click **Install** (and click **Install** once more in the main window if prompted) to create the virtual environment, install dependencies, and generate your `discord_token.env` config file.
-5. Click **Edit Config** in the left sidebar to open `discord_token.env`, fill in your `DISCORD_TOKEN`, `MY_USER_ID`, and `COLIBRI_DIR` path, and save the file.
-6. Make sure **Message Content Intent** is enabled for your bot in the [Discord Developer Portal](https://discord.com/developers/home "Discord Developer Portal") (**Bot** -> **Message Content Intent** -> **Save Changes**).
-7. Click **Start Bot** to launch the companion.
+5. **Verify Colibri first:** Launch **Colibri** once on its own (via its desktop app or Pinokio/terminal setup) to download your chosen model, pick your GPU backend/context settings, and verify it responds normally before connecting the Discord bridge.
+6. Click **Edit Config** in the left sidebar to open `discord_token.env`, fill in your `DISCORD_TOKEN`, `MY_USER_ID`, `COLIBRI_DIR`, and `COLIBRI_MODEL_PATH` (the exact folder path to your downloaded model, e.g. `~\colibri-models\qwen36-35b`), and save the file.
+7. Make sure **Message Content Intent** is enabled for your bot in the [Discord Developer Portal](https://discord.com "Discord Developer Portal") (**Bot** -> **Message Content Intent** -> **Save Changes**).
+8. Click **Start Bot** to launch the companion.
 
 *(To pull future updates from GitHub without overwriting your saved config, stop the bot and click **Update** in the Pinokio sidebar.)*
 
@@ -84,7 +88,10 @@ If you run your local AI tools inside **Pinokio** on Windows:
    pip install -r requirements.txt
    ```
 
-2. **Create your config file:**
+2. **Verify Colibri first:**
+   Start **Colibri** once by itself (via its installer/app or terminal) to download your model and confirm your GPU, port, and context settings work properly before starting the bot.
+
+3. **Create your config file:**
    Copy `discord_token.env.example` and rename it to **`discord_token.env`**, then fill in your settings:
    ```env
    # --- Required Settings ---
@@ -115,18 +122,20 @@ If you run your local AI tools inside **Pinokio** on Windows:
    DEFAULT_COORDS=41.9028,12.4964
 
    # Local AI Engine Settings
-   COLIBRI_URL=http://127.0.0.1:8001/v1
+   COLIBRI_URL=http://127.0.0
    COLIBRI_API_KEY=local
    MODEL_ID=qwen3.6-colibri
+   # Exact folder path to your downloaded Colibri model (required when AUTO_START_COLIBRI=true)
+   COLIBRI_MODEL_PATH=~\colibri-models\qwen36-35b
 
    OLLAMA_URL=http://127.0.0.1:11434
    VISION_MODEL=gemma4:e2b
    ```
 
-3. **Enable Message Content Intent:**
-   In the [Discord Developer Portal](https://discord.com/developers/applications "Discord Developer Portal"), select your bot -> **Bot** -> enable **Message Content Intent** -> Save Changes.
+4. **Enable Message Content Intent:**
+   In the [Discord Developer Portal](https://discord.com "Discord Developer Portal"), select your bot -> **Bot** -> enable **Message Content Intent** -> Save Changes.
 
-4. **Run the bot:**
+5. **Run the bot:**
    ```bash
    python bot.py
    ```
@@ -158,7 +167,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | Command | Description |
 | :--- | :--- |
 | `!colibri` | Check if Colibri is online and listening on its configured port |
-| `!colibri start` | Launch Colibri (`START-HERE.bat`) on your PC if it is offline |
+| `!colibri start` | Launch Colibri directly with your configured `COLIBRI_MODEL_PATH` and port if it is offline |
 | `!colibri stop` | Shut down Colibri immediately to free up GPU VRAM and RAM |
 | `!ollama` | Check if Ollama is online and view loaded models |
 | `!ollama start` | Launch the local Ollama server (`ollama serve`) in the background |
