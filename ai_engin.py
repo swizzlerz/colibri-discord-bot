@@ -1,5 +1,6 @@
 import asyncio
 import io
+import os
 import re
 import subprocess
 import time
@@ -12,6 +13,7 @@ from config import (
     COLIBRI_API_KEY,
     MODEL_ID,
     COLIBRI_PORT,
+    COLIBRI_MODEL_PATH,
     ALLOWED_USER_IDS,
 )
 from openai import AsyncOpenAI
@@ -35,11 +37,34 @@ def touch_colibri_activity():
     global LAST_COLIBRI_ACTIVITY
     LAST_COLIBRI_ACTIVITY = time.monotonic()
 
+def _find_colibri_exe(colibri_dir):
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    candidates = [
+        os.path.join(colibri_dir, "env", "Scripts", "colibri.exe"),
+        os.path.join(colibri_dir, "env", "Scripts", "colibri.cmd"),
+        os.path.join(colibri_dir, "colibri.exe"),
+        os.path.join(colibri_dir, "colibri.cmd"),
+        os.path.join(local_app, "colibri", "bin", "colibri.exe"),
+        os.path.join(local_app, "colibri", "bin", "colibri.cmd"),
+        os.path.join(local_app, "colibri", "colibri.exe"),
+        os.path.join(local_app, "colibri", "colibri.cmd"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return "colibri"
+
 def launch_colibri(colibri_dir):
     global _COLIBRI_PROC
+    if COLIBRI_MODEL_PATH:
+        exe = _find_colibri_exe(colibri_dir)
+        cmd = ["cmd", "/c", exe, "serve", "--model", COLIBRI_MODEL_PATH, "--port", str(COLIBRI_PORT)]
+
+    else:
+        cmd = ["cmd", "/c", "START-HERE.bat"]
     _COLIBRI_PROC = subprocess.Popen(
-        ["cmd", "/c", "START-HERE.bat"],
-        cwd=colibri_dir,
+        cmd,
+        cwd=colibri_dir if os.path.isdir(colibri_dir) else None,
         creationflags=subprocess.CREATE_NEW_CONSOLE | subprocess.CREATE_NEW_PROCESS_GROUP,
     )
     touch_colibri_activity()
