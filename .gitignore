@@ -12,6 +12,8 @@ error.log
 error.log.*
 reminders.json
 stats.json
+channel_prefs.json
+*.delivered
 logs/
 cache/
 
@@ -34,4 +36,7 @@ GEMINI.md
 QWEN.md
 .vscode/
 .idea/
-*.delivered 
+*.delivered
+bot.lock
+
+

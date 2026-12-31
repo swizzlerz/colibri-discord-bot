@@ -1,2 +1,2 @@
-BOT_VERSION = "0.9.4.2-beta"
-BOT_BUILD = "2026-12-29"
+BOT_VERSION = "0.9.4.3-beta"
+BOT_BUILD = "2026-12-31"

@@ -2,6 +2,26 @@
 
 All notable changes to **Colibri Discord Companion** are documented here.
 
+## [0.9.4.3-beta] - 2026-12-31
+
+### Added
+- **`!reminders` / `!reminders list` (`!remind list`):** View your pending reminders as a clean per-user numbered list (`1, 2, 3...`) sorted soonest-first with nearest-minute countdowns and word-safe 60-character text trimming (without exposing internal hex IDs); automatically routes your list privately via DM when used in a server channel (`reminder_actions.py`, `reminders.py`, `commands.py`).
+- **`!remind private` / `!remind dm`:** Create private reminders in shared server channels—automatically deletes your command message (or clearly warns you if `Manage Messages` permission is missing), masks private reminder text in terminal logs, omits reminder notes when cancelling in servers, and sends confirmations straight to your DMs (`reminders.py`, `bot.py`, `commands.py`).
+- **Interactive Numbered DM Cancel (`!remind cancel`) & `!reminders clear`:** Run `!remind cancel` in DMs to pick one or more reminders by number (with cross-user protection and stale-list ID snapshots), or run `!reminders clear` (`!reminder clear`) to wipe all of your own pending reminders while keeping other users' reminders isolated (`reminders.py`, `commands.py`).
+- **Persistent Channel Toggles:** Per-channel `!think` and `!web` settings now save atomically to `channel_prefs.json` (anchored to the bot's install directory) and survive bot restarts, with clear warnings if a disk write fails (`channel_prefs.py`, `memory.py`, `commands.py`, `config.py`).
+- **AI Command Awareness:** Taught Qwen what commands **Colibri Discord Companion** supports—with explicit behavior descriptions for `!think`, `!memory`, `!clear`, and `!deletechat`—so plain-text requests suggest the exact `!` command instead of guessing or giving generic assistant refusals (`config.py`).
+- **`!version` & `!readme`:** Quickly display the running `BOT_VERSION` and `BOT_BUILD` (`!version`) or get a direct link to the full GitHub README and setup guide (`!readme`, `!docs`, `!guide`) (`commands.py`, `config.py`).
+
+
+### Fixed & Improved (QA Audit & Hardening, Special Thanks to Tad)
+- **Single-Instance Startup Guard:** Added an OS-level lock file (`bot.lock`) on startup so a second copy of `bot.py` cannot launch in the same directory and conflict with active reminders or Discord sessions (`bot.py`).
+- **Startup & Windows Process Quoting:** Fixed `cmd /s /c` quoting when launching Colibri paths containing spaces, improved duplicate-launch protection while an active Colibri engine process is still starting up, and downgraded a missing `COLIBRI_MODEL_PATH` at boot from a startup crash to a clean warning (`ai_engin.py`, `system_commands.py`, `config.py`).
+- **Transient File-Lock & Corruption Recovery:** Improved protection against data loss or unsaved toggle overwrites during temporary Windows file-lock and write failures on `reminders.json`, `channel_prefs.json`, and `stats.json`, preserved unique timestamped `.bad.<ms>.tmp` backups for damaged files, and added automatic startup retry if `reminders.json` is temporarily locked (`reminders.py`, `channel_prefs.py`, `memory.py`).
+- **Reminder Validation & ID Safety:** Added strict validation for `user_id` and `due_at` values, normalized numeric reminder IDs to strings so legacy entries match the delivery log and cancellation commands properly, guarded against duplicate reminder IDs, and preserved malformed entries in `reminders.json.incomplete.tmp` (`reminders.py`).
+- **Smarter File & Snippet Extraction:** Fixed plain-text `"save as notes.txt"` / `"save notes.txt"` requests so they attach `.txt` files reliably while keeping `"summarize this text file"`, mentioned input filenames, and short unlabelled snippets inline in chat (`utils.py`).
+- **Help Formatting Fix:** Fixed a string escape warning and updated the `!help` reminder cancel description (`commands.py`).
+
+
 ## [0.9.4.2-beta] - 2026-12-29
 
 ### Added

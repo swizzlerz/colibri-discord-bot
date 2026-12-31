@@ -5,6 +5,7 @@ import discord
 from utils import log_error
 from config import (
     COLIBRI_DIR,
+    COLIBRI_MODEL_PATH,
     ERROR_LOG_PATH,
     VISION_MODEL,
     BOT_VERSION,
@@ -90,12 +91,17 @@ async def handle_system_command(message, cmd):
                     await message.reply("🟢 Colibri is already online!")
                     return True
                 bat_path = os.path.join(COLIBRI_DIR, "START-HERE.bat")
-                if not os.path.exists(bat_path):
+                if COLIBRI_MODEL_PATH and not os.path.isdir(COLIBRI_MODEL_PATH):
+                    await message.reply("⚠️ Could not find the model folder — check `COLIBRI_MODEL_PATH` in `discord_token.env`.")
+                    return True
+                if not COLIBRI_MODEL_PATH and not os.path.exists(bat_path):
                     await message.reply(f"⚠️ Could not find `START-HERE.bat` in `{COLIBRI_DIR}` — check `COLIBRI_DIR` in `discord_token.env`.")
                     return True
                 try:
-                    await asyncio.to_thread(launch_colibri, COLIBRI_DIR)
-                    await message.reply("🚀 Launching Colibri on your PC... I'll let you know as soon as it's ready!")
+                    if await asyncio.to_thread(launch_colibri, COLIBRI_DIR) is False:
+                        await message.reply("⏳ Colibri is already starting — I'll let you know as soon as it's ready!")
+                    else:
+                        await message.reply("🚀 Launching Colibri on your PC... I'll let you know as soon as it's ready!")
 
                     if _colibri_notify_task and not _colibri_notify_task.done():
                         _colibri_notify_task.cancel()

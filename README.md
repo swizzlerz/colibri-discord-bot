@@ -1,11 +1,11 @@
-# Colibri Discord Companion ( v0.9.4.2-beta )
+# Colibri Discord Companion ( v0.9.4.3-beta )
 
 [![Install with Pinokio](https://img.shields.io/badge/Install%20with-Pinokio-blueviolet?style=for-the-badge
 )](https://pinokio.co/apps/github-com-swizzlerz-colibri-discord-bot)
 
-A lightweight, 12-file Python Discord bot that connects your private Discord server or DMs to your local **Colibri** AI server and **Ollama** vision models on Windows (built to run cleanly inside **Pinokio**).
+A lightweight, 14-file Python Discord bot that connects your private Discord server or DMs to your local Colibri AI server and Ollama vision models on Windows (built to run cleanly inside Pinokio).
 
-> **Tested & Supported Engine Versions:** Verified on **December 29, 2026** with [**Colibri**](https://github.com "Colibri GitHub Releases") **`v2.5.0`** and [**Ollama**](https://github.com "Ollama GitHub Releases") **`v0.40.26`**.
+> **Tested & Supported Engine Versions:** Verified on **December 29, 2026** with [**Colibri**](https://github.com/JustVugg/colibri "Colibri GitHub Releases") **`v2.5.0`** and [**Ollama**](https://ollama.com "Ollama GitHub Releases") **`v0.40.26`**.
 
 
 ## Features
@@ -14,7 +14,7 @@ A lightweight, 12-file Python Discord bot that connects your private Discord ser
 * **Local Vision (`Ollama`):** Attach up to 2 images to analyze them with `gemma4:e2b` (auto-unloads from VRAM after 5 minutes).
 * **Smart VRAM Management:** Monitor live GPU VRAM and system RAM (`!vram`), check loaded Ollama models (`!ps`), manually shutdown Colibri (`!colibri stop`) or Ollama (`!ollama stop`), or let the background watcher auto-unload Colibri after inactivity (`IDLE_UNLOAD_MINUTES`).
 * **Live Web Search & Weather:** Automatic or manual (`!search`) DuckDuckGo web search, webpage summarization (`!open <url>`), and live weather lookups via `wttr.in` with automatic fallback to `Open-Meteo`.
-* **Persistent Reminders & Stats:** Natural-language reminders (`!remind me in 30m to check laundry`) and session/lifetime usage stats (`!stats`) saved locally to JSON files so they survive bot restarts.
+* **Persistent & Gaming-Friendly Reminders, Channel Toggles & Stats:** Natural-language reminders (`!remind me in 30m to check laundry`), private server reminders (`!remind private ...`), per-user numbered countdown lists (`!reminders`), interactive DM cancellation (`!remind cancel`, `!reminders clear`), per-channel `!think`/`!web` toggles, and usage stats (`!stats`) saved atomically to JSON across restarts. Because reminders run purely in lightweight Python with **zero AI inference or GPU VRAM usage**, DM alerts pop right onto your **Steam / PC game overlay** (when Discord's Game Overlay is enabled) without needing Colibri or Ollama running.
 * **Reply-Aware History & Forwarded Messages:** Reply to any earlier message or code attachment to rebuild conversation context across restarts, or forward messages and files from other channels directly to the bot.
 * **Smart Code & Long-Reply Formatting:** Extracts generated code blocks into downloadable, topic-named files (`.py`, `.js`, `.html`, `.json`, `.bat`, etc.), splits long explanations into readable mobile messages, and saves huge or requested text outputs to named `.txt` files.
 * **File Attachments:** Drop or forward `.py`, `.txt`, `.js`, `.json`, `.html`, `.css`, `.bat`, `.sh`, `.md`, `.csv`, or `.log` files into chat for analysis.
@@ -24,18 +24,20 @@ A lightweight, 12-file Python Discord bot that connects your private Discord ser
 
 ## Project Structure
 
-### Part 1: Core Discord Bot (12 Python Files)
+### Part 1: Core Discord Bot (14 Python Files)
 ```text
 colibri-discord-bot/
 ├── bot.py                      # Discord client, message routing, & idle VRAM watcher
-├── commands.py                 # Chat, search, webpage, & !remind command routing
+├── commands.py                 # Chat, search, webpage, & toggle command routing
 ├── system_commands.py          # Owner, server, GPU/VRAM, stats, & error log commands
-├── reminders.py                # Reminder JSON persistence, fallback markers, & timers
+├── reminders.py                # Reminder commands, JSON persistence, fallback markers, & timers
+├── reminder_actions.py         # Human-readable countdown formatting & word-safe text trimming
 ├── ai_engin.py                 # Colibri lifecycle, reply-chain context, & Qwen chat API
 ├── ollama_vision.py            # Ollama image analysis & VRAM unload/status checks
 ├── web_tools.py                # DuckDuckGo web search & SSRF/DNS-rebinding-safe URL reader
 ├── weather.py                  # Live weather lookups (wttr.in + Open-Meteo fallback)
 ├── memory.py                   # Per-channel chat history, message ID tracking, & stats.json
+├── channel_prefs.py            # Atomic JSON persistence for per-channel !think & !web toggles
 ├── config.py                   # Environment loader, validation, & system prompt
 ├── version.py                  # Bot version & build metadata
 ├── utils.py                    # Rotating error.log handler, tag sanitizer, & code/text splitter
@@ -77,7 +79,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 1. Open the [Discord Developer Portal](https://discord.com/developers/home "Discord Developer Portal") and click **New Application**.
 2. Go to the **Bot** tab on the left, click **Reset Token** (or **Add Bot**), and copy your token into `discord_token.env` as `DISCORD_TOKEN`.
 3. Under **Privileged Gateway Intents** on that same **Bot** page, turn ON **Message Content Intent** (required so the bot can read commands and messages) and click **Save Changes**.
-4. Go to **OAuth2 → URL Generator**, select `bot`, check **Send Messages**, **Read Message History**, and **Attach Files**, then open the generated link to invite the bot to your server.
+4. Go to **OAuth2 → URL Generator**, select `bot`, check **Send Messages**, **Read Message History**, and **Attach Files** (plus **Manage Messages** if you want `!remind private` to auto-delete command messages in server channels), then open the generated link to invite the bot to your server.
 
 
 ## Manual Setup (Windows)
@@ -122,7 +124,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
    DEFAULT_COORDS=41.9028,12.4964
 
    # Local AI Engine Settings
-   COLIBRI_URL=http://127.0.0
+   COLIBRI_URL=http://127.0.0.1:8001/v1
    COLIBRI_API_KEY=local
    MODEL_ID=qwen3.6-colibri
    # Exact folder path to your downloaded Colibri model (required when AUTO_START_COLIBRI=true)
@@ -151,8 +153,12 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | `!search <question>` | Force a live web search right now |
 | `!open <url> [question]` | Fetch and summarize or ask questions about a webpage |
 | `!remind <time> <note>` | DM you a reminder (e.g., `!remind 30m laundry` or `!remind me in 5 min to check oven`) |
-| `!think` | Toggle Ai thinking mode for the current channel (`ON` / `OFF`) |
-| `!web` | Cycle web search mode for the current channel (`AUTO` / `ON` / `OFF`) |
+| `!remind private <time> <note>` | Create a private reminder in a server channel (deletes your command & confirms via DM) |
+| `!reminders` | List your pending reminders sorted soonest-first with countdowns (sent via DM in servers) |
+| `!remind cancel` | Cancel one of your pending reminders from a numbered DM menu |
+| `!reminders clear` | Clear all of your own pending reminders at once |
+| `!think` | Toggle AI thinking mode for the current channel (`ON` / `OFF`, persists across restarts) |
+| `!web` | Cycle web search mode for the current channel (`AUTO` / `ON` / `OFF`, persists across restarts) |
 
 ### 🧠 Memory & Cleanup
 
@@ -172,7 +178,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | `!ollama` | Check if Ollama is online and view loaded models |
 | `!ollama start` | Launch the local Ollama server (`ollama serve`) in the background |
 | `!ollama stop` | Shut down the bot-managed Ollama server process to free RAM and VRAM |
-| `!ollama unload` | Unload the configured Ollama vision model from memory without stopping the Ollama server. |
+| `!ollama unload` | Unload the configured Ollama vision model from memory without stopping the Ollama server |
 
 ### 📊 Hardware, Diagnostics & Bot Info
 
@@ -184,6 +190,9 @@ If you run your local AI tools inside **Pinokio** on Windows:
 | `!errors` / `!logs` | View recent `error.log` entries (`!errors file` to download, `!errors clear` to wipe) |
 | `!ping` | Check if the Discord bot is online and view latency |
 | `!help` | Show all available commands and current build info |
+| `!version` | Show current bot version and build |
+| `!readme` | Get a direct link to the full GitHub README and setup guide |
+
 
 ## Troubleshooting
 
@@ -196,8 +205,7 @@ If you run your local AI tools inside **Pinokio** on Windows:
 * **Opening `.txt` or `.py` attachments on Android:** If Discord's in-app viewer fails to open downloaded text or code files on Android, open **Discord Settings → Web Browser** and disable the in-app browser (or open the downloaded file from your phone's **Files / Downloads** folder using Chrome or a text editor).
 
 ## Credits
-
-Created by **Michael Borody ([@Swizzlerz](https://github.com/swizzlerz))** — for local AI workflows using **Colibri**, **Ollama**, **Qwen**, and **Gemma**. 
+Created by **Michael Borody ([@Swizzlerz](https://github.com/swizzlerz))** — for local AI workflows using **[Colibri](https://github.com/JustVugg/colibri)** (by JustVugg), **[Ollama](https://ollama.com)**, **Qwen**, and **Gemma**.
 
 Follow on **X ([@Swizzlerz](https://x.com/swizzlerz))**
 

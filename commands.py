@@ -1,7 +1,5 @@
 import asyncio
 import re
-import time
-import uuid
 from utils import log_error, strip_untrusted_tags
 from config import (
     MY_USER_ID,
@@ -11,7 +9,7 @@ from config import (
     MAX_HISTORY,
     COLIBRI_PORT,
 )
-from memory import bump_stat, get_channel_lock
+from memory import bump_stat, get_channel_lock, save_channel_settings
 from ai_engin import (
     is_colibri_online,
     ensure_colibri_online,
@@ -27,6 +25,8 @@ from reminders import (
     _run_reminder_timer,
     _schedule_reminder,
     restore_pending_reminders,
+    handle_reminder_command,
+    RemindersUnavailable,
 )
 
 __all__ = [
@@ -40,6 +40,7 @@ __all__ = [
     "restore_pending_reminders",
 ]
 
+NOT_SAVED_NOTE = "\n⚠️ Couldn't save this setting yet, so it may reset when the bot restarts (check `!errors`)."
 
 async def handle_command(bot, message, cmd, chat_history, settings):
     is_owner = message.author.id == MY_USER_ID
@@ -55,6 +56,13 @@ async def handle_command(bot, message, cmd, chat_history, settings):
         return True
 
     if await handle_system_command(message, cmd):
+        return True
+
+    try:
+        if await handle_reminder_command(bot, message, cmd):
+            return True
+    except RemindersUnavailable:
+        await message.reply("⚠️ Couldn't read the saved reminders just now, so nothing was changed. Please try again in a moment.")
         return True
 
     if cmd.startswith("!search"):
@@ -130,9 +138,9 @@ async def handle_command(bot, message, cmd, chat_history, settings):
         else:
             settings["web"] = {"auto": "on", "on": "off", "off": "auto"}[settings["web"]]
 
-        note = ""
+        note = "" if save_channel_settings(message.channel.id, "web") else NOT_SAVED_NOTE
         if settings["web"] != "off" and not await asyncio.to_thread(is_colibri_online):
-            note = "\n*(Note: Colibri is currently offline — type `!colibri start` before chatting or searching.)*"
+            note += "\n*(Note: Colibri is currently offline — type `!colibri start` before chatting or searching.)*"
         await message.reply(f"🌐 Web search mode for this channel is now **`{settings['web'].upper()}`**.{note}")
         return True
 
@@ -144,8 +152,9 @@ async def handle_command(bot, message, cmd, chat_history, settings):
             settings["think"] = False
         else:
             settings["think"] = not settings["think"]
+        note = "" if save_channel_settings(message.channel.id, "think") else NOT_SAVED_NOTE
         state = "ON 🧠 (tap spoiler to view)" if settings["think"] else "OFF ⚡ (fast direct replies)"
-        await message.reply(f"💭 Thinking mode for this channel is now **`{state}`**.")
+        await message.reply(f"💭 Thinking mode for this channel is now **`{state}`**.{note}")
         return True
 
     if cmd == "!ping":
@@ -193,6 +202,8 @@ async def handle_command(bot, message, cmd, chat_history, settings):
             "• `!search <question>` — Force a live web search right now\n"
             "• `!open <url> [question]` — Open and analyze a webpage URL\n"
             "• `!remind <time> <note>` — DM you a reminder (e.g. `!remind 45m laundry`)\n"
+            "• `!reminders` — List your pending reminders and time remaining\n"
+            "• `!remind cancel` / `!reminders clear` — Cancel one (numbered DM menu) or all of your reminders\n"
             "• `!think` — Toggle Qwen's thinking spoiler (`ON` / `OFF`)\n"
             "• `!web` — Cycle web search mode (`AUTO` / `ON` / `OFF`)\n\n"
             "**🧠 Memory & Cleanup**\n"
@@ -207,47 +218,17 @@ async def handle_command(bot, message, cmd, chat_history, settings):
             "• `!ps` — Check which models Ollama currently has loaded\n"
             "• `!stats` — View session uptime & lifetime usage totals\n"
             "• `!errors` / `!logs` — View recent `error.log` (`file` to download, `clear` to wipe)\n"
-            "• `!ping` / `!help` — Check bot latency or show this list"
+            "• `!ping` / `!help` — Check bot latency or show this list\n"
+            "• `!version` / `!readme` — Show bot version or open the GitHub README"
         )
         return True
 
-    if cmd.startswith("!remind"):
-        match = re.match(
-            r"^!\s*remind\s+(?:me\s+)?(?:in\s+)?(\d+)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\b\s*(?:that\s+|to\s+)?(.+)$",
-            message.content.strip(),
-            flags=re.IGNORECASE | re.DOTALL,
-        )
-        if not match:
-            await message.reply("⏰ Format: `!remind 30m check laundry` or `!remind me in 5 min to shut the bot down`.")
-            return True
-
-        amount = int(match.group(1))
-        unit = match.group(2)[0].lower()
-        reminder_text = match.group(3).strip()[:1500]
-        multipliers = {"s": 1, "m": 60, "h": 3600, "d": 86400}
-        delay_seconds = amount * multipliers[unit]
-
-        if delay_seconds <= 0 or delay_seconds > 86400 * 30:
-            await message.reply("⏰ Reminder duration must be between `1s` and `30d`.")
-            return True
-
-        reminder = {
-            "id": uuid.uuid4().hex[:8],
-            "user_id": message.author.id,
-            "due_at": time.time() + delay_seconds,
-            "label": f"{amount}{unit}",
-            "text": reminder_text,
-        }
-        async with _REMINDER_LOCK:
-            items = _load_reminders()
-            items.append(reminder)
-            saved = _save_reminders(items)
-        if not saved:
-            await message.reply("⚠️ Couldn't save that reminder (check `!errors`).")
-            return True
-
-        _schedule_reminder(bot, reminder)
-        await message.reply(f"⏰ Got it — I'll DM you in **`{amount}{unit}`**: *{reminder_text}*")
-
+    if cmd == "!version":
+        await message.reply(f"**Colibri Discord Companion** `v{BOT_VERSION}` (build `{BOT_BUILD}`)")
         return True
+
+    if cmd in ("!readme", "!docs", "!guide"):
+        await message.reply("📖 **Full Setup Guide & Documentation:** https://github.com/swizzlerz/colibri-discord-bot/blob/main/README.md")
+        return True
+
     return False

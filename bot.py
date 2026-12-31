@@ -1,4 +1,6 @@
+import os
 import re
+import sys
 import asyncio
 import base64
 import discord
@@ -45,6 +47,7 @@ from ai_engin import (
     ask_colibri,
     send_ai_response,
 )
+from reminders import handle_pending_reminder_cancel
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -91,7 +94,7 @@ def create_bot():
     @bot.event
     async def on_ready():
         print(f"Online as {bot.user} | Colibri Discord Companion v{BOT_VERSION}")
-        print("Ready for commands (!help, !ping, !colibri, !ollama, !search, !web, !clear, !deletechat, !memory, !stats, !ps, !vram, !remind, !think, !open, !errors, !logs)")
+        print("Ready for commands (!help, !ping, !version, !readme, !colibri, !ollama, !search, !web, !clear, !deletechat, !memory, !stats, !ps, !vram, !remind, !reminders, !think, !open, !errors, !logs)")
         restore_pending_reminders(bot)
         if await asyncio.to_thread(is_colibri_online):
             touch_colibri_activity()
@@ -125,12 +128,17 @@ def create_bot():
             return
         att_info = f" files={[a.filename for a in message.attachments]}" if message.attachments else ""
         msg_type = getattr(message.type, "name", message.type)
-        print(f"[MSG] ch={message.channel.id} type={msg_type} ref={bool(message.reference)}{att_info} text={message.content[:40]!r}")
+        is_private = re.match(r"!\s*remind\s+(?:private|dm)\b", message.content.strip(), flags=re.IGNORECASE)
+        shown = "[private reminder]" if is_private else message.content[:40]
+        print(f"[MSG] ch={message.channel.id} type={msg_type} ref={bool(message.reference)}{att_info} text={shown!r}")
 
         bump_stat("messages")
         cmd = re.sub(r"^!\s+", "!", message.content.strip().lower())
-        chat_history = get_chat_history(message.channel.id)         
+        chat_history = get_chat_history(message.channel.id)
         settings = get_channel_settings(message.channel.id)
+
+        if not cmd.startswith("!") and await handle_pending_reminder_cancel(message):
+            return
 
         if cmd.startswith("!") and await handle_command(bot, message, cmd, chat_history, settings):
             return
@@ -288,8 +296,38 @@ async def run_forever():
                 pass
             await asyncio.sleep(15)
 
+_INSTANCE_LOCK_FH = None
+
+def acquire_instance_lock(lock_path=None):
+    """Prevent two copies of bot.py from running in the same directory at the same time."""
+    global _INSTANCE_LOCK_FH
+    if lock_path is None:
+        lock_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot.lock")
+    fh = open(lock_path, "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return False
+    fh.seek(0)
+    fh.truncate()
+    fh.write(f"{os.getpid()}\n")
+    fh.flush()
+    _INSTANCE_LOCK_FH = fh
+    return True
+
 if __name__ == "__main__":
+    if not acquire_instance_lock():
+        print("⚠️ Another instance of bot.py is already running in this folder — exiting.")
+        sys.exit(1)
     try:
         asyncio.run(run_forever())
     except KeyboardInterrupt:
         print("Bot manually stopped.")
+

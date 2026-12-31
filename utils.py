@@ -56,10 +56,21 @@ CODE_EXT_MAP = {
     "markdown": "md", "md": "md",
     "sql": "sql", "xml": "xml", "csv": "csv",
 }
+# Asks for the answer itself as a text file: "save this as a text file", "make me a .txt", "write it to notes.txt".
+# Only mentioning one ("summarize this text file", "the errors in log.txt") doesn't count.
+_TXT = r"(?:\.txt|txt\s+file|txt|text\s+file)\b"
+_NEW = r"(?:(?:a|an)\s+)(?:(?:new|separate|single|downloadable)\s+)?"
+_FILE_VERB = r"\b(?:save|put|send|write|make|create|export|generate|give)\b"
+_NOT_REQUEST = r"(?:that(?!\s+(?:as|in|into|to)\b)|which|who|what|how|why|about|from|script|program|function|code|tool|bot|reads?|counts?|errors?)\b"
 TEXT_FILE_REQUEST = re.compile(
-    r"\b(?:save|put|send|write|make|create|export|give)\b[^\n.?!]{0,35}\b(?:as\s+a\s+|in\s+a\s+|to\s+a\s+)?(?:\.txt|text\s+file)\b",
+    rf"{_FILE_VERB}(?:(?!\b{_NOT_REQUEST})[^\n.?!]){{0,35}}?\s(?:as|in|into|to)\s+(?:{_NEW})?{_TXT}"
+    rf"|{_FILE_VERB}\s+(?:(?:me|us)\s+)?{_NEW}{_TXT}"
+    rf"|\b(?:save|put|send|write|export)\s+(?:it|this|that)\s+(?:all\s+)?(?:as|in|into|to)\s+(?:{_NEW})?(?:[\w-]+\.txt|{_TXT})"
+    rf"|\b(?:make|create|generate|write)\s+(?:(?:me|us)\s+)?[\w-]+\.txt\b",
     re.IGNORECASE,
 )
+HOW_QUESTION = re.compile(r"\s*(?:how|why|explain)\b", re.IGNORECASE)
+SHORT_SNIPPET_LINES = 10  # Unlabelled code blocks up to this long stay in chat
 RESERVED_NAMES = {"con", "prn", "aux", "nul"} | {f"{p}{n}" for p in ("com", "lpt") for n in range(10)}
 
 _NAME_STOP = (
@@ -81,7 +92,9 @@ NAME_REQUEST = re.compile(
 # An exact file name mentioned in the prompt: "write a standalone test_bot_events.py", "save as cleaner.json"
 FILE_REQUEST = re.compile(
     r"\b(?:fix|update|edit|change|modify|rewrite|refactor|improve|finish|write|make|create|build|generate|save)\b"
-    r"(?:[^\n.?!]{0,40}?)\b(?P<file>[\w-]+\.(?:py|txt|js|ts|json|html|css|bat|sh|ps1|yml|yaml|md|sql|xml|csv))\b",
+    # Skip files the code only works with: "a script that reads config.json"
+    r"(?:(?!\b(?:that|which|reads?|reading|edits?|editing|imports?|importing|uses?|using|loads?|loading|opens?|opening|"
+    r"parses?|parsing|from|with|for|like|and)\b)[^\n.?!]){0,40}?\b(?P<file>[\w-]+\.(?:py|txt|js|ts|json|html|css|bat|sh|ps1|yml|yaml|md|sql|xml|csv))\b",
     re.IGNORECASE,
 )
 COMMENT_SKIP = {
@@ -147,13 +160,17 @@ def safe_file_stem(name):
         name = name[:41].rsplit("_", 1)[0][:40]
     return f"{name}_script" if name in RESERVED_NAMES else name
 
-def _name_from_prompt(prompt):
+def _name_from_prompt(prompt, ext):
     for match in NAME_REQUEST.finditer(prompt):
         stem = safe_file_stem(match.group("quoted") or match.group("words"))
         if stem:
             return stem
     match = FILE_REQUEST.search(prompt)
-    return safe_file_stem(match.group("file")) if match else ""
+    if not match:
+        return ""
+    # "update config.json" shouldn't turn a Python answer into config.py
+    file_ext = match.group("file").rsplit(".", 1)[1].lower().replace("yaml", "yml")
+    return safe_file_stem(match.group("file")) if ext in (file_ext, "txt") else ""
 
 def _name_from_comment(code):
     code = re.sub(r"^([rRuU]?(?:\"\"\"|'''))\s*\n\s*", r"\1", code.strip())  # Docstring text can start on its second line
@@ -212,7 +229,7 @@ def _name_from_heading(text):
 
 def name_code_file(prompt, code, ext="py"):
     stem = (
-        _name_from_prompt(prompt) or _name_from_comment(code) or _name_from_definition(code)
+        _name_from_prompt(prompt, ext) or _name_from_comment(code) or _name_from_definition(code)
         or _name_from_topic(prompt) or _name_from_heading(code) or ("script" if ext == "py" else "notes")
     )
     # A file called discord.py would break "import discord" in the same folder.
@@ -223,14 +240,19 @@ def name_code_file(prompt, code, ext="py"):
 def extract_code_files(reply, prompt="", max_text_chars=4000):
     """Extract every fenced code block (and huge/requested text replies) into named files."""
     text = reply.replace("\r\n", "\n")
-    blocks = [
-        b for b in find_code_blocks(text)
-        if text[b["code_start"]:b["code_end"]].strip()
-    ]
+    wants_text_file = bool(TEXT_FILE_REQUEST.search(prompt)) and not HOW_QUESTION.match(prompt)
+    wants_file = wants_text_file or bool(_name_from_prompt(prompt, "txt"))
+
+    def is_short_snippet(b):
+        return not b["label"].strip() and text[b["code_start"]:b["code_end"]].strip().count("\n") < SHORT_SNIPPET_LINES
+
+    found = [b for b in find_code_blocks(text) if text[b["code_start"]:b["code_end"]].strip()]
+    has_labelled = any(b["label"].strip() for b in found)
+    blocks = [b for b in found if not is_short_snippet(b) or (wants_file and not has_labelled)]
     if not blocks:
         stripped = text.strip()
-        if len(stripped) > max_text_chars or TEXT_FILE_REQUEST.search(prompt):
-            stem = _name_from_prompt(prompt) or _name_from_topic(prompt) or _name_from_heading(stripped) or "notes"
+        if len(stripped) > max_text_chars or wants_file:
+            stem = _name_from_prompt(prompt, "txt") or _name_from_topic(prompt) or _name_from_heading(stripped) or "notes"
             filename = f"{stem}.txt"
             return f"📄 Saved the full response to `{filename}`:", [(filename, stripped + "\n")]
         return reply, []

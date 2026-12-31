@@ -3,6 +3,7 @@ import io
 import os
 import re
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -32,6 +33,10 @@ LAST_COLIBRI_ACTIVITY = 0.0
 ACTIVE_REQUESTS = 0
 _REQUEST_LOCK = asyncio.Lock()
 _COLIBRI_PROC = None
+_COLIBRI_LAUNCHED_AT = 0.0
+_COLIBRI_VIA_BAT = False
+_LAUNCH_LOCK = threading.Lock()
+LAUNCH_GRACE_SECONDS = 120  # How long a new launch counts as "still loading"
 
 def touch_colibri_activity():
     global LAST_COLIBRI_ACTIVITY
@@ -54,12 +59,33 @@ def _find_colibri_exe(colibri_dir):
             return path
     return "colibri"
 
+def _colibri_still_loading():
+    if _COLIBRI_PROC is None:
+        return False
+    exit_code = _COLIBRI_PROC.poll()
+    if exit_code is None:
+        return True
+    # START-HERE.bat may open its own window and exit normally. A direct launch that exits has stopped.
+    return _COLIBRI_VIA_BAT and exit_code == 0 and (time.monotonic() - _COLIBRI_LAUNCHED_AT < LAUNCH_GRACE_SECONDS)
+
 def launch_colibri(colibri_dir):
-    global _COLIBRI_PROC
+    """Start Colibri. Returns False if an earlier launch is still loading."""
+    with _LAUNCH_LOCK:
+        if _colibri_still_loading():
+            return False
+        _start_colibri_process(colibri_dir)
+        return True
+
+def _start_colibri_process(colibri_dir):
+    global _COLIBRI_PROC, _COLIBRI_LAUNCHED_AT, _COLIBRI_VIA_BAT
     if COLIBRI_MODEL_PATH:
         exe = _find_colibri_exe(colibri_dir)
-        cmd = ["cmd", "/c", exe, "serve", "--model", COLIBRI_MODEL_PATH, "--port", str(COLIBRI_PORT)]
-
+        cmd = [exe, "serve", "--model", COLIBRI_MODEL_PATH, "--port", str(COLIBRI_PORT)]
+        if " " in exe and not exe.lower().endswith(".exe"):
+            # cmd drops the outer quotes, so add a spare pair to keep paths with spaces intact.
+            cmd = f'cmd /s /c "{subprocess.list2cmdline(cmd)}"'
+        elif not exe.lower().endswith(".exe"):
+            cmd = ["cmd", "/c"] + cmd
     else:
         cmd = ["cmd", "/c", "START-HERE.bat"]
     _COLIBRI_PROC = subprocess.Popen(
@@ -67,6 +93,8 @@ def launch_colibri(colibri_dir):
         cwd=colibri_dir if os.path.isdir(colibri_dir) else None,
         creationflags=subprocess.CREATE_NEW_CONSOLE | subprocess.CREATE_NEW_PROCESS_GROUP,
     )
+    _COLIBRI_LAUNCHED_AT = time.monotonic()
+    _COLIBRI_VIA_BAT = not COLIBRI_MODEL_PATH
     touch_colibri_activity()
 
 def stop_colibri_process(port):
