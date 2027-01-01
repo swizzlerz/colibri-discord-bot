@@ -10,11 +10,16 @@ module.exports = {
       return [
         { icon: "fa-solid fa-power-off", text: "Start Bot", href: "start.json" },
         { icon: "fa-solid fa-gear", text: "Edit Config", href: "edit_config.json" },
+        { icon: "fa-solid fa-book", text: "View README", href: "https://github.com/swizzlerz/colibri-discord-bot/blob/main/README.md", target: "_blank" },
+        { icon: "fa-solid fa-list-ul", text: "Changelog", href: "https://github.com/swizzlerz/colibri-discord-bot/blob/main/CHANGELOG.md", target: "_blank" },
         { icon: "fa-solid fa-rotate", text: "Update", href: "update.json" },
         { icon: "fa-solid fa-plug", text: "Reinstall", href: "install.json" }
       ]
     } else {
-      return [{ icon: "fa-solid fa-plug", text: "Install", href: "install.json" }]
+      return [
+        { icon: "fa-solid fa-plug", text: "Install", href: "install.json" },
+        { icon: "fa-solid fa-book", text: "View README", href: "https://github.com/swizzlerz/colibri-discord-bot/blob/main/README.md", target: "_blank" }
+      ]
     }
   }
 }
